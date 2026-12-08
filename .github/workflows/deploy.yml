@@ -1,0 +1,70 @@
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build dist (allowlist site/ only)
+        run: |
+          rm -rf dist
+          mkdir -p dist
+          cp -r site/. dist/
+          touch dist/.nojekyll
+          # Safety net: never publish markdown/agent notes even if added inside site/
+          find dist -type f -name "*.md" -delete
+
+      - name: Validate published index links
+        run: |
+          python3 - <<'PY'
+          import os, re, sys
+          index_path = "dist/index.html"
+          if not os.path.isfile(index_path):
+              sys.exit("Missing dist/index.html")
+          html = open(index_path, encoding="utf-8").read()
+          refs = re.findall(r'(?:href|src)="(\./[^"]+)"', html)
+          missing = [r for r in refs if not os.path.isfile(os.path.normpath(os.path.join("dist", r)))]
+          if missing:
+              sys.exit(f"Broken relative links in dist/index.html: {missing}")
+          print(f"Verified {len(refs)} relative link(s) in dist/index.html")
+          PY
+
+      - name: Setup Pages
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

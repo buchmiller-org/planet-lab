@@ -1,0 +1,2184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>HEXAFORM — Prototype v4 (Staged Terraforming & Colony Finale)</title>
+<style>
+  :root {
+    --bg: #141921;
+    --panel: rgba(21, 27, 36, 0.96);
+    --panel-border: #3d4a5c;
+    --text: #e7edf5;
+    --muted: #98a6b8;
+    --warm: #f26a36;
+    --atmo: #38bdf8;
+    --vit: #6cc551;
+    --gold: #ffd166;
+    --danger: #e76f51;
+  }
+  * { box-sizing: border-box; user-select: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    overflow: hidden; background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    font-size: 13px;
+  }
+  canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+  canvas.dragging { cursor: grabbing; }
+  canvas.picking { cursor: crosshair; }
+
+  .hud-top {
+    position: fixed; top: 10px; left: 10px; right: 10px;
+    display: flex; align-items: flex-start; justify-content: space-between;
+    gap: 10px; pointer-events: none; z-index: 15;
+  }
+  .hud-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; pointer-events: auto; }
+  .pill {
+    background: var(--panel); border: 1px solid var(--panel-border);
+    border-radius: 8px; padding: 6px 10px; display: flex; align-items: center; gap: 10px;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.4);
+  }
+  .title-badge { font-weight: 800; letter-spacing: 0.08em; color: #b7f0ad; }
+  .stage-tag { font-size: 11px; font-weight: 700; color: #ffd166; text-transform: uppercase; letter-spacing: 0.04em; }
+
+  .stat-meter { display: flex; flex-direction: column; gap: 2px; min-width: 102px; }
+  .stat-row { display: flex; justify-content: space-between; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .stat-bar { height: 6px; border-radius: 3px; background: #0e1319; overflow: hidden; border: 1px solid #2b3544; }
+  .stat-fill { height: 100%; width: 0%; transition: width 0.25s ease; }
+
+  .perk-badge {
+    font-size: 10.5px; font-weight: 700; padding: 2px 6px; border-radius: 10px;
+    background: #1d352a; border: 1px solid #52b788; color: #c7f9cc;
+  }
+
+  button {
+    background: #2b3544; color: var(--text); border: 1px solid #48566b;
+    border-radius: 6px; padding: 5px 9px; font-size: 12px; font-weight: 600;
+    cursor: pointer; transition: background 0.12s, border-color 0.12s;
+  }
+  button:hover:not(:disabled) { background: #38465a; border-color: #6b7f9c; }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+  button.primary { background: #2d6a4f; border-color: #52b788; color: #eafff2; }
+  button.primary:hover:not(:disabled) { background: #388161; }
+  button.warn { background: #6b4226; border-color: #f4a261; }
+  button.danger { background: #5a2727; border-color: #e76f51; color: #ffdede; }
+
+  .side-right {
+    position: fixed; top: 68px; right: 10px; width: 258px;
+    display: flex; flex-direction: column; gap: 8px; z-index: 15; pointer-events: none;
+  }
+  .panel {
+    background: var(--panel); border: 1px solid var(--panel-border);
+    border-radius: 8px; padding: 8px 10px; pointer-events: auto;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.4);
+  }
+  .panel h4 {
+    margin: 0 0 6px 0; font-size: 11px; text-transform: uppercase;
+    letter-spacing: 0.06em; color: var(--muted);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .obj-item {
+    font-size: 11.5px; line-height: 1.38; padding: 4px 6px; border-radius: 5px;
+    background: #141a23; border: 1px solid #2b3545; margin-bottom: 4px;
+  }
+  .obj-item.done { border-color: #3d7a4f; color: #9be8a8; text-decoration: line-through; opacity: 0.72; }
+
+  .popover {
+    position: fixed; z-index: 25;
+    background: var(--panel); border: 1.5px solid #586a82;
+    border-radius: 10px; padding: 9px 11px; width: 268px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.55); pointer-events: auto;
+  }
+  .pop-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 3px; }
+  .pop-title { font-weight: 700; font-size: 13.5px; }
+  .pop-sub { color: var(--muted); font-size: 11.5px; line-height: 1.38; margin-bottom: 7px; }
+  .pop-actions { display: flex; flex-wrap: wrap; gap: 5px; }
+  .slot-grid { display: flex; flex-wrap: wrap; gap: 5px; margin: 6px 0 7px 0; }
+  .slot-chip {
+    display: flex; align-items: center; gap: 5px;
+    padding: 4px 7px; border-radius: 6px; font-size: 11px; font-weight: 700;
+    border: 1px solid #4d5d73; background: #1e2633; color: #eef3f8; cursor: pointer;
+  }
+  .slot-chip:hover { border-color: #6cc551; background: #24342d; }
+  .slot-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+
+  .pick-banner {
+    position: fixed; bottom: 44px; left: 50%; transform: translateX(-50%);
+    background: #1d3528; border: 1.5px solid #6cc551; color: #dcfce7;
+    padding: 6px 14px; border-radius: 20px; font-size: 12px; font-weight: 700;
+    z-index: 25; box-shadow: 0 4px 14px rgba(0,0,0,0.45);
+  }
+  .toast-wrap {
+    position: fixed; top: 68px; left: 50%; transform: translateX(-50%);
+    display: flex; flex-direction: column; align-items: center; gap: 5px;
+    pointer-events: none; z-index: 30;
+  }
+  .toast {
+    background: rgba(18, 24, 32, 0.95); border: 1px solid #52647d;
+    padding: 6px 13px; border-radius: 20px; font-size: 12px; font-weight: 600;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.45);
+  }
+  .toast.good { border-color: #6cc551; color: #c7f9b8; }
+  .toast.warn { border-color: #f4a261; color: #ffe0b5; }
+  .toast.event { border-color: #38bdf8; color: #e0f2fe; background: rgba(16, 32, 48, 0.95); }
+
+  /* Colony Ship Arrival Victory Modal */
+  .modal-bg {
+    position: fixed; inset: 0; background: rgba(8, 12, 18, 0.78);
+    display: flex; align-items: center; justify-content: center; z-index: 50;
+  }
+  .modal-card {
+    background: #18212d; border: 2px solid #6cc551; border-radius: 14px;
+    padding: 22px 26px; max-width: 440px; text-align: center;
+    box-shadow: 0 12px 40px rgba(0,0,0,0.65);
+  }
+  .modal-card h2 { margin: 0 0 8px 0; color: #b7f0ad; font-size: 22px; }
+  .modal-card p { color: #cfd9e6; line-height: 1.5; margin: 0 0 16px 0; }
+
+  .controls-hint {
+    position: fixed; bottom: 10px; left: 10px; font-size: 11px; color: var(--muted);
+    background: rgba(20,25,33,0.86); padding: 4px 9px; border-radius: 6px;
+    border: 1px solid #303a48; pointer-events: none; z-index: 10;
+  }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<!-- Top HUD: Discrete Planetary Stats & Rover Status -->
+<div class="hud-top">
+  <div class="hud-group">
+    <div class="pill" style="flex-direction:column;align-items:flex-start;gap:1px;">
+      <div style="display:flex;align-items:center;gap:6px;">
+        <span class="title-badge">HEXAFORM</span>
+        <span style="color:var(--muted);font-size:10.5px;">v4</span>
+      </div>
+      <span id="stageTag" class="stage-tag">Stage 1: Barren Landing</span>
+    </div>
+
+    <div class="pill">
+      <div class="stat-meter">
+        <div class="stat-row" style="color:var(--warm);"><span>🔥 Warmth</span><span id="warmVal">0/75</span></div>
+        <div class="stat-bar"><div id="warmBar" class="stat-fill" style="background:var(--warm);"></div></div>
+      </div>
+      <div class="stat-meter">
+        <div class="stat-row" style="color:var(--atmo);"><span>💨 Atmo</span><span id="atmoVal">0/75</span></div>
+        <div class="stat-bar"><div id="atmoBar" class="stat-fill" style="background:var(--atmo);"></div></div>
+      </div>
+      <div class="stat-meter">
+        <div class="stat-row" style="color:var(--vit);"><span>🌱 Vitality</span><span id="vitVal">0/50</span></div>
+        <div class="stat-bar"><div id="vitBar" class="stat-fill" style="background:var(--vit);"></div></div>
+      </div>
+    </div>
+
+    <div class="pill" style="gap:6px;">
+      <span id="roverHud" style="font-weight:700;font-size:12px;">🤖 2/2⚡</span>
+      <span id="perksWrap" style="display:flex;gap:4px;"></span>
+    </div>
+  </div>
+
+  <div class="hud-group">
+    <button id="btnCenter">Center Base</button>
+    <button id="btnToggleTest">Test Tools</button>
+    <button id="btnToggleObj">Objectives</button>
+  </div>
+</div>
+
+<!-- Right Panel: Objectives & Sandbox Test Tools -->
+<div class="side-right">
+  <div id="objPanel" class="panel">
+    <h4>Planetary Objectives <button id="btnHideObj" style="padding:1px 5px;font-size:10px;">✕</button></h4>
+    <div id="objList"></div>
+    <div style="font-size:11px;color:var(--muted);margin-top:6px;line-height:1.38;">
+      <b>How v4 Works:</b> Merge <b>2→1</b> raw shards into Modules → drag onto <b>Thermal Station / Atmo Spire</b> to jump stats discretely! Rovers carry onboard charge (recharge at Dock when empty) & install auto-cycling Extractors.
+    </div>
+  </div>
+
+  <div id="testPanel" class="panel hidden">
+    <h4>v4 Sandbox Helpers</h4>
+    <div style="display:flex;flex-wrap:wrap;gap:5px;">
+      <button id="btnAddWarm">+15 Warmth</button>
+      <button id="btnAddAtmo">+15 Atmo</button>
+      <button id="btnAddVit">+20 Vitality</button>
+      <button id="btnSpawnMod">Spawn Modules (T3/T4)</button>
+      <button id="btnSpawnBio">Spawn Bio Planters</button>
+      <button id="btnSpawnExt">Spawn Extractors & Dock</button>
+      <button id="btnTriggerEvent">Test Visual Event</button>
+      <button id="btnReset" class="warn">Reset Planet</button>
+    </div>
+  </div>
+</div>
+
+<!-- Contextual Floating Popover -->
+<div id="popover" class="popover hidden">
+  <div class="pop-head">
+    <div id="popTitle" class="pop-title"></div>
+    <button id="popClose" style="padding:1px 6px;">✕</button>
+  </div>
+  <div id="popSub" class="pop-sub"></div>
+  <div id="popSlots" class="slot-grid hidden"></div>
+  <div id="popActions" class="pop-actions"></div>
+</div>
+
+<div id="pickBanner" class="pick-banner hidden">
+  Placing <span id="pickName"></span> — Click a free hex (or matching item to merge) · Right-click / Esc to cancel
+</div>
+
+<div class="controls-hint">
+  Drag: Move / 2→1 Merge / Feed Station / Swap · Click: Toggle Menu · Double-Click: Fast Unpack Pod / Clear Obstacle / Harvest · Right-Drag or WASD: Pan · Scroll: Zoom
+</div>
+
+<div id="toasts" class="toast-wrap"></div>
+
+<!-- Victory Modal -->
+<div id="victoryModal" class="modal-bg hidden">
+  <div class="modal-card">
+    <h2>🚀 Colony Ship Arrived!</h2>
+    <p>
+      Your Rover and terraforming stations have turned a barren frozen rock into a breathable, living world.
+      The Colony Ship has touched down on the northern summit and founded a new permanent home!
+    </p>
+    <p id="victoryStats" style="font-size:12px;color:#9be8a8;"></p>
+    <div style="display:flex;justify-content:center;gap:10px;">
+      <button id="btnKeepPlaying" class="primary">Keep Gardening</button>
+      <button id="btnVictoryReset">Start Fresh Planet</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  // =========================================================================
+  // 1. AXIAL HEX MATH (Compact hexSize=31 -> More tiles visible at once!)
+  // =========================================================================
+  const SQRT3 = Math.sqrt(3);
+  const HEX_DIRS = [[1,0],[1,-1],[0,-1],[-1,0],[-1,1],[0,1]];
+  const hexKey = (q, r) => `${q},${r}`;
+  function hexDist(q1, r1, q2, r2) {
+    return (Math.abs(q1 - q2) + Math.abs(q1 + r1 - q2 - r2) + Math.abs(r1 - r2)) / 2;
+  }
+  function axialToWorld(q, r, size) {
+    return { x: size * SQRT3 * (q + r / 2), y: size * 1.5 * r };
+  }
+  function worldToAxial(wx, wy, size) {
+    const qf = (SQRT3 / 3 * wx - 1 / 3 * wy) / size;
+    const rf = (2 / 3 * wy) / size;
+    const sf = -qf - rf;
+    let q = Math.round(qf), r = Math.round(rf), s = Math.round(sf);
+    const dq = Math.abs(q - qf), dr = Math.abs(r - rf), ds = Math.abs(s - sf);
+    if (dq > dr && dq > ds) q = -r - s;
+    else if (dr > ds) r = -q - s;
+    return { q, r };
+  }
+
+  // =========================================================================
+  // 2. ZONES, TERRAIN & STAGED ECOLOGY DEFINITIONS
+  // =========================================================================
+  const ZONES = {
+    0: { name: 'Landing Basin',   req: () => true, label: '' },
+    1: { name: 'Frozen Basin',    req: () => state.warmth >= 15, label: '❄ FROZEN BASIN\nNeed 15 Warmth',    labelHex: [-4, 2],  veil: 'rgba(175, 225, 248, 0.78)', border: '#7dd3fc' },
+    2: { name: 'Dust Flats',      req: () => state.atmo >= 15,   label: '🌪 DUST FLATS\nNeed 15 Atmo',       labelHex: [4, -1],  veil: 'rgba(196, 146, 86, 0.78)',  border: '#f4a261' },
+    3: { name: 'Deep Permafrost', req: () => state.warmth >= 45, label: '❄ DEEP PERMAFROST\nNeed 45 Warmth', labelHex: [-7, 4],  veil: 'rgba(130, 198, 232, 0.84)', border: '#38bdf8' },
+    4: { name: 'Outer Badlands',  req: () => state.atmo >= 45,   label: '🌪 OUTER BADLANDS\nNeed 45 Atmo',   labelHex: [7, -2],  veil: 'rgba(166, 114, 62, 0.84)',  border: '#e76f51' },
+    5: { name: 'Colony Summit',   req: () => state.warmth >= 75 && state.atmo >= 75 && state.vitality >= 50,
+         label: '🚀 COLONY SUMMIT\n75 Warmth · 75 Atmo · 50 Vitality', labelHex: [3, -8], veil: 'rgba(72, 95, 128, 0.85)', border: '#b7f0ad' }
+  };
+
+  const TERRAIN = {
+    // Cleared Buildable Surfaces
+    stone:     { label: 'Basalt Stone',   short: '', fill: '#86909c', stroke: '#626b76', buildable: true, hint: 'Open ground · Grows Mushroom Grove once Atmo ≥ 15' },
+    dirt:      { label: 'Moist Dirt',     short: '', fill: '#825d42', stroke: '#5d402b', buildable: true, hint: 'Thawed loam · Grows Lush Meadow once Warmth & Atmo ≥ 45' },
+    sand:      { label: 'Clean Sand',     short: '', fill: '#d9c089', stroke: '#ad945d', buildable: true, hint: 'Cleared dunes · Grows Blooming Oasis once Warmth & Atmo ≥ 45' },
+    summit:    { label: 'Colony Plateau', short: '', fill: '#6c7a89', stroke: '#94a3b8', buildable: true, hint: 'High plateau for the Colony Ship' },
+
+    // Local Scattered Obstacles (3-5 per newly unlocked zone — fast Rover install -> clears + drops Pod!)
+    obs_rock:  { label: 'Basalt Debris',  short: 'DEBRIS', fill: '#4f5763', stroke: '#2c323b', obstacle: true, dur: 5, reveal: 'stone', pod: 'ember_pod' },
+    obs_frost: { label: 'Frost Drift',    short: 'FROST',  fill: '#b5e2f5', stroke: '#6cb0cf', obstacle: true, dur: 5, reveal: 'dirt',  pod: 'frost_pod' },
+    obs_crust: { label: 'Salt Crust',     short: 'CRUST',  fill: '#e3c382', stroke: '#ad8b47', obstacle: true, dur: 5, reveal: 'sand',  pod: 'alloy_pod' },
+
+    // Permanent Natural Resource Anchors (Zero Water/Algae soft-lock: Brine Geysers produce Mineral Alloy!)
+    mountain:  { label: 'Volcanic Mountain', short: 'MTN',    fill: '#6e5c57', stroke: '#453632', nodeType: 'mountain', fallbackPod: 'ember_pod', fallbackLabel: 'Mine Ember Ore' },
+    geyser:    { label: 'Brine Geyser',      short: 'GEYSER', fill: '#b89b5e', stroke: '#7a6333', nodeType: 'geyser',   fallbackPod: 'alloy_pod', fallbackLabel: 'Collect Mineral Alloy' },
+    spire:     { label: 'Crystal Spire',     short: 'SPIRE',  fill: '#5686a8', stroke: '#2d536e', nodeType: 'spire',    fallbackPod: 'spore_pod', fallbackLabel: 'Gather Bio Spores' },
+    water:     { label: 'Water Basin',       short: 'WATER',  fill: '#47b4d1', stroke: '#29839e', isWater: true, hint: 'Hydrates nearby tiles · Drop Spore Planter I to grow Algae (Warmth ≥ 15)' },
+    chasm:     { label: 'Deep Chasm',        short: 'CHASM',  fill: '#14181f', stroke: '#29303d' },
+
+    // 4 Staged Living Ecosystems (Each discretely bumps Vitality + can be upgraded with Bio-Dome!)
+    algae:     { label: 'Algae Pond',     short: 'ALGAE',  fill: '#2fa89e', stroke: '#1c756d', isWater: true,  isLiving: true, livingKind: 'algae',  harvestPod: 'spore_pod',  richPod: 'spore_pod_rich',  harvestLabel: 'Gather Spores' },
+    reef:      { label: 'Lush Reef',      short: 'REEF',   fill: '#1c8a80', stroke: '#125953', isWater: true,  isLiving: true, livingKind: 'algae',  harvestPod: 'spore_pod_rich', richPod: 'spore_pod_rich', harvestLabel: 'Gather Rich Spores' },
+
+    shroom:    { label: 'Mushroom Grove', short: 'SHROOM', fill: '#5f5b78', stroke: '#3e3a52', buildable: true, isLiving: true, livingKind: 'shroom', harvestPod: 'seed_pod',   richPod: 'seed_pod_rich',   harvestLabel: 'Gather Wild Seeds' },
+    canopy:    { label: 'Shroom Canopy',  short: 'CANOPY', fill: '#4b416b', stroke: '#2f2747', buildable: true, isLiving: true, livingKind: 'shroom', harvestPod: 'seed_pod_rich', richPod: 'seed_pod_rich', harvestLabel: 'Gather Rich Seeds' },
+
+    meadow:    { label: 'Lush Meadow',    short: 'MEADOW', fill: '#59ad5b', stroke: '#387d3a', buildable: true, isLiving: true, livingKind: 'forest', harvestPod: 'bio_pod',    richPod: 'bio_pod_rich',    harvestLabel: 'Gather Wild Bio' },
+    forest:    { label: 'Ancient Forest', short: 'FOREST', fill: '#358544', stroke: '#1f592a', buildable: true, isLiving: true, livingKind: 'forest', harvestPod: 'bio_pod_rich', richPod: 'bio_pod_rich', harvestLabel: 'Gather Rich Bio' },
+
+    oasis:     { label: 'Blooming Oasis', short: 'OASIS',  fill: '#c9b46b', stroke: '#968240', buildable: true, isLiving: true, livingKind: 'oasis',  harvestPod: 'bio_pod',    richPod: 'bio_pod_rich',    harvestLabel: 'Gather Oasis Bio' },
+    sanctuary: { label: 'Oasis Sanctuary',short: 'SANCT',  fill: '#b3a352', stroke: '#7d702c', buildable: true, isLiving: true, livingKind: 'oasis',  harvestPod: 'bio_pod_rich', richPod: 'bio_pod_rich', harvestLabel: 'Gather Rich Oasis' },
+
+    // Finite Buried Wrecks (Collapse into cleared Stone + bonus drop when runs hit 0!)
+    wreck_pod: { label: 'Buried Drop Pod',   short: 'WRECK',  fill: '#6c7a89', stroke: '#f4a261', wreck: { maxRuns: 2, dur: 5, crateId: 'rare_crate_1' } },
+    wreck_fr:  { label: 'Buried Freighter',  short: 'FREIGHT',fill: '#5b6775', stroke: '#e76f51', wreck: { maxRuns: 3, dur: 7, crateId: 'rare_crate_2' } },
+
+    // One-Time Upgrade Landmarks (Permanent global Microchip perks — NO generic material drops!)
+    lm_charge: { label: 'Cryo-Capacitor Relay', short: 'CHIP:⚡', fill: '#2a4d69', stroke: '#38bdf8', upgradeLm: { id: 'fastCharge', name: 'Cryo-Capacitor Microchip', desc: 'Permanently doubles Rover Dock recharge speed (8s → 4s)', dur: 4 } },
+    lm_extract:{ label: 'Turbo Servo Relay',    short: 'CHIP:⚙', fill: '#3d4f3d', stroke: '#6cc551', upgradeLm: { id: 'fastExtract',name: 'Turbo Servo Microchip',    desc: 'Permanently speeds up all Extractor auto-cycles by +50%', dur: 4 } },
+    lm_thrust: { label: 'Orbital Thruster',     short: 'CHIP:🚀', fill: '#573b66', stroke: '#c77dff', upgradeLm: { id: 'fastRover',  name: 'Orbital Thruster Microchip',desc: 'Permanently boosts Rover travel & install speed by +50%', dur: 4 } },
+
+    // Fixed Terraforming Stations & Colony Finale Beacon!
+    st_warm:   { label: 'Thermal Station',       short: 'THERM',  fill: '#6b3222', stroke: '#f26a36', station: 'warmth' },
+    st_atmo:   { label: 'Atmo Spire',            short: 'ATMO',   fill: '#1e4866', stroke: '#38bdf8', station: 'atmo' },
+    st_colony: { label: 'Colony Landing Beacon', short: 'BEACON', fill: '#254d38', stroke: '#b7f0ad', station: 'colony' },
+  };
+
+  // =========================================================================
+  // 3. PURE 2->1 CHAINS (No Solar, No Lockers — Super Clean Roster!)
+  // =========================================================================
+  const CHAINS = {
+    // 2 Core Terraforming Module Chains (Feed Thermal Station & Atmo Spire!)
+    ember: {
+      color: '#f26a36',
+      tiers: [
+        { id: 'ember_1', name: 'Ember Ore',        short: 'EMBER',  kind: 'shard' },
+        { id: 'ember_2', name: 'Heat Coil',        short: 'COIL',   kind: 'shard' },
+        { id: 'ember_3', name: 'Thermal Core I',   short: 'THRM I', kind: 'module', stat: 'warmth', modLv: 1, boost: 5 },
+        { id: 'ember_4', name: 'Thermal Reactor II',short:'THRM II',kind: 'module', stat: 'warmth', modLv: 2, boost: 12 },
+        { id: 'ember_5', name: 'Magma Engine III', short: 'THRM III',kind:'module', stat: 'warmth', modLv: 3, boost: 25 },
+      ]
+    },
+    atmo: {
+      color: '#38bdf8',
+      tiers: [
+        { id: 'atmo_1', name: 'Mineral Alloy',    short: 'ALLOY',  kind: 'shard' },
+        { id: 'atmo_2', name: 'Filter Frame',     short: 'FRAME',  kind: 'shard' },
+        { id: 'atmo_3', name: 'Atmo Scrubber I',  short: 'ATMO I', kind: 'module', stat: 'atmo', modLv: 1, boost: 5 },
+        { id: 'atmo_4', name: 'Atmo Condenser II',short: 'ATMO II',kind: 'module', stat: 'atmo', modLv: 2, boost: 12 },
+        { id: 'atmo_5', name: 'Sky Generator III',short: 'ATMO III',kind:'module', stat: 'atmo', modLv: 3, boost: 25 },
+      ]
+    },
+
+    // 2 Staged Bio Chains (Locked until planetary Warmth / Atmo milestones!)
+    spore: {
+      color: '#a78bfa',
+      tiers: [
+        { id: 'spore_1', name: 'Bio Spore',       short: 'SPORE',  kind: 'shard' },
+        { id: 'spore_2', name: 'Mycelium Kit',    short: 'MYCEL',  kind: 'shard' },
+        { id: 'spore_3', name: 'Spore Planter I', short: 'SPR I',  kind: 'bio', bioType: 'spore', power: 1, dur: 5 },
+        { id: 'spore_4', name: 'Spore Planter II',short: 'SPR II', kind: 'bio', bioType: 'spore', power: 2, dur: 6 },
+      ]
+    },
+    seed: {
+      color: '#6cc551',
+      tiers: [
+        { id: 'seed_1', name: 'Wild Seed',       short: 'SEED',   kind: 'shard' },
+        { id: 'seed_2', name: 'Sprout Pod',      short: 'SPRT',   kind: 'shard' },
+        { id: 'seed_3', name: 'Flora Planter I', short: 'FLR I',  kind: 'bio', bioType: 'flora', power: 1, dur: 5 },
+        { id: 'seed_4', name: 'Flora Planter II',short: 'FLR II', kind: 'bio', bioType: 'flora', power: 2, dur: 6 },
+      ]
+    },
+
+    // 5 Special On-Node Upgrade & Rover Dock Chains (Auto-Cycling Extractors!)
+    drill: {
+      color: '#f4a261', special: true,
+      tiers: [
+        { id: 'drill_1', name: 'Drill Servo',     short: 'DRL-1',  kind: 'shard' },
+        { id: 'drill_2', name: 'Drill Kit',       short: 'DRL-2',  kind: 'shard' },
+        { id: 'drill_3', name: 'Thermal Drill I', short: 'DRL I',  kind: 'extractor', reqNode: 'mountain', podType: 'ember_pod',      cycle: 18 },
+        { id: 'drill_4', name: 'Thermal Drill II',short: 'DRL II', kind: 'extractor', reqNode: 'mountain', podType: 'ember_pod_rich', cycle: 13 },
+        { id: 'drill_5', name: 'Thermal Drill III',short:'DRL III',kind: 'extractor', reqNode: 'mountain', podType: 'ember_pod_rich', cycle: 9 },
+      ]
+    },
+    sifter: {
+      color: '#e9c46a', special: true,
+      tiers: [
+        { id: 'sifter_1', name: 'Sifter Part',    short: 'SFT-1',  kind: 'shard' },
+        { id: 'sifter_2', name: 'Sifter Kit',     short: 'SFT-2',  kind: 'shard' },
+        { id: 'sifter_3', name: 'Brine Sifter I', short: 'SFT I',  kind: 'extractor', reqNode: 'geyser', podType: 'alloy_pod',      cycle: 18 },
+        { id: 'sifter_4', name: 'Brine Sifter II',short: 'SFT II', kind: 'extractor', reqNode: 'geyser', podType: 'alloy_pod_rich', cycle: 13 },
+      ]
+    },
+    tap: {
+      color: '#7dd3fc', special: true,
+      tiers: [
+        { id: 'tap_1', name: 'Tap Part',      short: 'TAP-1',  kind: 'shard' },
+        { id: 'tap_2', name: 'Tap Kit',       short: 'TAP-2',  kind: 'shard' },
+        { id: 'tap_3', name: 'Crystal Tap I', short: 'TAP I',  kind: 'extractor', reqNode: 'spire', podType: 'spore_pod',      cycle: 18 },
+        { id: 'tap_4', name: 'Crystal Tap II',short: 'TAP II', kind: 'extractor', reqNode: 'spire', podType: 'spore_pod_rich', cycle: 13 },
+      ]
+    },
+    dome: {
+      color: '#7bf1a8', special: true,
+      tiers: [
+        { id: 'dome_1', name: 'Dome Glass',  short: 'DOM-1',  kind: 'shard' },
+        { id: 'dome_2', name: 'Dome Kit',    short: 'DOM-2',  kind: 'shard' },
+        { id: 'dome_3', name: 'Bio-Dome I',  short: 'DOM I',  kind: 'extractor', reqLiving: true, isLushAnchor: true, cycle: 18, richTier: false },
+        { id: 'dome_4', name: 'Bio-Dome II', short: 'DOM II', kind: 'extractor', reqLiving: true, isLushAnchor: true, cycle: 12, richTier: true },
+      ]
+    },
+    dock: {
+      color: '#f78c6b', special: true,
+      tiers: [
+        { id: 'dock_1', name: 'Rover Chip',     short: 'RVR-1',   kind: 'shard' },
+        { id: 'dock_2', name: 'Drone Kit',      short: 'RVR-2',   kind: 'shard' },
+        { id: 'dock_3', name: 'Rover Dock I',   short: 'DOCK I',  kind: 'building', bType: 'dock', maxCharge: 2, speed: 1.0 },
+        { id: 'dock_4', name: 'Rover Dock II',  short: 'DOCK II', kind: 'building', bType: 'dock', maxCharge: 3, speed: 1.2 },
+        { id: 'dock_5', name: 'Rover Dock III', short: 'DOCK III',kind: 'building', bType: 'dock', maxCharge: 4, speed: 1.45 },
+      ]
+    },
+    rare_crate: {
+      color: '#c77dff', special: true,
+      tiers: [
+        { id: 'rare_crate_1', name: 'Salvage Crate I',    short: 'CRATE I',  kind: 'crate', lootCount: 3 },
+        { id: 'rare_crate_2', name: 'Reinforced Vault II',short: 'VAULT II', kind: 'crate', lootCount: 4 },
+        { id: 'rare_crate_3', name: 'Ancient Reliquary',  short: 'RELIC III',kind: 'crate', lootCount: 5 },
+      ]
+    }
+  };
+
+  const DEFS = {};
+  for (const [chainKey, chain] of Object.entries(CHAINS)) {
+    chain.tiers.forEach((t, idx) => {
+      DEFS[t.id] = {
+        ...t, chain: chainKey, tierIdx: idx, color: chain.color,
+        special: !!chain.special, maxTier: idx === chain.tiers.length - 1
+      };
+    });
+  }
+  DEFS['landing_pod'] = { id: 'landing_pod', name: 'Landing Pod (Base)', short: 'BASE', kind: 'building', bType: 'base', color: '#e2e8f0', fixed: true };
+  DEFS['pod'] = { id: 'pod', name: 'Resource Pod', short: 'POD', kind: 'pod', color: '#f4a261' };
+
+  const POD_NAMES = {
+    ember_pod:      'Ember Pod',
+    ember_pod_rich: 'Rich Ember Pod',
+    alloy_pod:      'Alloy Pod',
+    alloy_pod_rich: 'Rich Alloy Pod',
+    frost_pod:      'Thawed Frost Pod',
+    spore_pod:      'Spore Pod',
+    spore_pod_rich: 'Rich Spore Pod',
+    seed_pod:       'Seed Pod',
+    seed_pod_rich:  'Rich Seed Pod',
+    bio_pod:        'Wild Bio Pod',
+    bio_pod_rich:   'Rich Bio Pod',
+  };
+
+  // =========================================================================
+  // 4. GAME STATE
+  // =========================================================================
+  let nextUid = 1;
+  const state = {
+    tiles: new Map(),   // key -> { q, r, zone, terrain, stationData?, wreckRuns?, lmDone?, activeTimer?, overlayPod? }
+    items: new Map(),   // uid -> { uid, defId, q, r, installed?, cycleT?, podName?, contents? }
+    rovers: [],         // { id, dockUid, x, y, charge, maxCharge, rechargeT, idleT, state, task, workT }
+    zonesUnlocked: new Set([0]),
+    warmth: 0,
+    atmo: 0,
+    vitality: 0,
+    perks: { fastCharge: false, fastExtract: false, fastRover: false },
+    colonyLanded: false,
+    startTime: 0,
+    eventTimer: 45,
+    selectedHex: null,
+    pickedFrom: null,
+    camX: 0, camY: 0, zoom: 1.0, hexSize: 31,
+    keys: {}
+  };
+
+  function getTile(q, r) { return state.tiles.get(hexKey(q, r)); }
+  function getNeighbors(q, r) { return HEX_DIRS.map(([dq, dr]) => getTile(q + dq, r + dr)).filter(Boolean); }
+  function getItemAt(q, r) {
+    for (const it of state.items.values()) if (it.q === q && it.r === r) return it;
+    return null;
+  }
+  function isZoneOpen(z) { return state.zonesUnlocked.has(z); }
+
+  // =========================================================================
+  // 5. MAP GENERATION (6 Phased Zones, Fixed Stations, Landmarks, Wrecks)
+  // =========================================================================
+  function initWorld() {
+    state.tiles.clear();
+    state.items.clear();
+    state.rovers = [];
+    state.zonesUnlocked = new Set([0]);
+    state.warmth = 0; state.atmo = 0; state.vitality = 0;
+    state.perks = { fastCharge: false, fastExtract: false, fastRover: false };
+    state.colonyLanded = false;
+    state.startTime = performance.now();
+    state.eventTimer = 50;
+    state.selectedHex = null;
+    state.pickedFrom = null;
+    state.camX = 0; state.camY = 0; state.zoom = 1.0;
+    nextUid = 1;
+    document.getElementById('victoryModal').classList.add('hidden');
+
+    const RADIUS = 10;
+    for (let q = -RADIUS; q <= RADIUS; q++) {
+      const r1 = Math.max(-RADIUS, -q - RADIUS);
+      const r2 = Math.min(RADIUS, -q + RADIUS);
+      for (let r = r1; r <= r2; r++) {
+        const d = hexDist(0, 0, q, r);
+        const wx = SQRT3 * (q + r / 2), wy = 1.5 * r;
+        const ang = Math.atan2(wy, wx); // -PI..PI; North is -PI/2 (~ -1.57)
+
+        let zone = 0, terrain = 'stone';
+        if (d <= 2 || (d === 3 && (q + r) % 2 === 0)) {
+          zone = 0;
+          terrain = (ang > 0.3 && ang < 2.2) ? 'sand' : 'stone';
+        } else if (wy < -8.2 && Math.abs(wx) < 5.5) {
+          zone = 5; terrain = 'summit';
+        } else if (wx < 0.4) {
+          // Western half: Glacier / Thaw Zones (Zone 1 inner, Zone 3 outer)
+          zone = d <= 6 ? 1 : 3;
+          terrain = 'dirt';
+        } else {
+          // Eastern half: Dust Flats / Badlands Zones (Zone 2 inner, Zone 4 outer)
+          zone = d <= 6 ? 2 : 4;
+          terrain = (ang > 0.15) ? 'sand' : 'stone';
+        }
+
+        state.tiles.set(hexKey(q, r), {
+          q, r, zone, terrain,
+          stationData: null,
+          wreckRuns: 0,
+          lmDone: false,
+          activeTimer: null, // Independent countdown AFTER Rover 1.5s fast-install!
+          overlayPod: null
+        });
+      }
+    }
+
+    const setT = (q, r, t, extra = {}) => {
+      const tile = getTile(q, r);
+      if (!tile) return;
+      Object.assign(tile, { terrain: t, ...extra });
+      if (TERRAIN[t].station) {
+        if (TERRAIN[t].station === 'colony') {
+          tile.stationData = { kind: 'colony', need: { warmth: false, atmo: false, flora: false } };
+        } else {
+          tile.stationData = { kind: TERRAIN[t].station, level: extra.startLv || 1, fed: 0, neededPerLv: 3 };
+        }
+      }
+      if (TERRAIN[t].wreck) tile.wreckRuns = TERRAIN[t].wreck.maxRuns;
+    };
+
+    // --- ZONE 0: Landing Basin (Starter — explicitly zone: 0 so nothing is ever locked!) ---
+    setT(2, -1, 'mountain', { zone: 0 });               // Starter Ember Mountain
+    setT(0, 2,  'geyser',   { zone: 0 });               // Starter Brine Geyser (Mineral Alloy!)
+    setT(-2, 1, 'st_warm',  { zone: 0, startLv: 1 });   // Fixed Thermal Station #1
+    setT(2, 0,  'st_atmo',  { zone: 0, startLv: 1 });   // Fixed Atmo Spire #1 (Right beside Base!)
+    // 3 small starter obstacles
+    setT(-1, 2, 'obs_rock',  { zone: 0 });
+    setT(2, -2, 'obs_rock',  { zone: 0 });
+    setT(1, 2,  'obs_crust', { zone: 0 });
+
+    // --- ZONE 1: Frozen Basin (Unlocks at Warmth >= 15) ---
+    setT(-4, 0,  'water'); setT(-4, 1, 'water'); setT(-3, 1, 'water'); setT(-5, 1, 'water'); setT(-3, 2, 'water');
+    setT(-4, -1, 'spire');                   // Crystal Spire (Spores!)
+    setT(-5, 2,  'wreck_pod');               // Finite Wreck (2 runs)
+    setT(-3, -2, 'lm_charge');               // One-Time Upgrade Landmark: 2x Rover Recharge!
+    setT(-5, 0,  'st_warm', { startLv: 2 }); // Thermal Station #2 (Lv.2+)
+    setT(-3, 0,  'obs_frost'); setT(-4, 2, 'obs_frost'); setT(-2, -2, 'obs_frost'); setT(-5, 3, 'obs_frost');
+
+    // --- ZONE 2: Dust Flats (Unlocks at Atmo >= 15) ---
+    setT(4, -2, 'mountain');
+    setT(4, 1,  'geyser');
+    setT(5, 0,  'wreck_pod');                // Finite Wreck (2 runs)
+    setT(3, 2,  'lm_extract');               // One-Time Upgrade Landmark: +50% Extractor Speed!
+    setT(5, -1, 'st_atmo', { startLv: 2 });  // Atmo Spire #2 (Lv.2+)
+    setT(3, 0,  'obs_crust'); setT(4, 0, 'obs_rock'); setT(3, 1, 'obs_crust'); setT(4, -1, 'obs_rock');
+    setT(5, -2, 'chasm'); setT(6, -2, 'chasm');
+
+    // --- ZONE 3: Deep Permafrost (Unlocks at Warmth >= 45) ---
+    setT(-7, 2, 'water'); setT(-7, 3, 'water'); setT(-6, 3, 'water');
+    setT(-7, 0, 'spire');
+    setT(-8, 3, 'wreck_fr');                 // Finite Freighter (3 runs)
+    setT(-6, -1,'lm_thrust');                // One-Time Upgrade Landmark: +50% Rover Speed!
+    setT(-6, 1, 'obs_frost'); setT(-7, 1, 'obs_frost'); setT(-6, 2, 'obs_rock');
+
+    // --- ZONE 4: Outer Badlands (Unlocks at Atmo >= 45) ---
+    setT(7, -3, 'mountain');
+    setT(7, 1,  'geyser');
+    setT(8, -1, 'wreck_fr');                 // Finite Freighter (3 runs)
+    setT(6, 1,  'obs_crust'); setT(7, 0, 'obs_rock'); setT(6, 2, 'obs_crust');
+
+    // --- ZONE 5: Colony Summit (Unlocks at 75W / 75A / 50V) ---
+    setT(3, -8, 'st_colony');                // Colony Landing Beacon!
+
+    // Starter Base & Rover Dock I (2 onboard charges!)
+    spawnItem('landing_pod', 0, 0);
+    const dock = spawnItem('dock_3', 1, 0);
+    addRoverForDock(dock);
+
+    // Starter Loose Items (Clean Minute-0: ONLY Ember + Atmo + Drill/Sifter — ZERO Bio clutter!)
+    spawnItem('ember_1', -1, 0);
+    spawnItem('ember_1', -1, 1);
+    spawnItem('ember_2', 0, -1);
+    spawnItem('atmo_1',  1, 1);
+    spawnItem('atmo_1',  0, 1);
+    spawnItem('atmo_2',  1, -1);
+    spawnPodItem(-1, -1, 'Landing Supply Pod', ['ember_2', 'atmo_2', 'drill_2', 'sifter_2']);
+
+    updateHUD();
+    showToast('Welcome to HEXAFORM v4! Merge Ember → Thermal Core I & drag it onto the Thermal Station!', 'good');
+  }
+
+  function spawnItem(defId, q, r) {
+    const item = { uid: nextUid++, defId, q, r, installed: false, cycleT: 0 };
+    state.items.set(item.uid, item);
+    return item;
+  }
+
+  function spawnPodItem(q, r, podName, contents) {
+    const item = { uid: nextUid++, defId: 'pod', q, r, podName, contents: [...contents] };
+    state.items.set(item.uid, item);
+    return item;
+  }
+
+  function addRoverForDock(dockItem) {
+    const def = DEFS[dockItem.defId];
+    const pos = axialToWorld(dockItem.q, dockItem.r, state.hexSize);
+    state.rovers.push({
+      id: nextUid++,
+      dockUid: dockItem.uid,
+      x: pos.x, y: pos.y,
+      charge: def.maxCharge,
+      maxCharge: def.maxCharge,
+      rechargeT: 0,
+      state: 'idle', // 'idle' | 'going' | 'working' | 'returning' | 'recharging'
+      queue: [],
+      task: null,
+      workT: 0
+    });
+  }
+
+  function hasPendingTaskAt(q, r, types = null) {
+    for (const rv of state.rovers) {
+      if (rv.task && rv.task.q === q && rv.task.r === r && (!types || types.includes(rv.task.type))) return true;
+      for (const qt of rv.queue) {
+        if (qt.q === q && qt.r === r && (!types || types.includes(qt.type))) return true;
+      }
+    }
+    return false;
+  }
+
+  // Interrupts recharging/returning if charge >= 1, OR queues onto a busy charged Rover!
+  function assignRoverTask(task) {
+    let best = null;
+    for (const rv of state.rovers) {
+      if (!state.items.has(rv.dockUid) || rv.charge < 1) continue;
+      const isFreeNow = (rv.state === 'idle' || rv.state === 'returning' || rv.state === 'recharging');
+      if (!best) { best = rv; continue; }
+      const bestFree = (best.state === 'idle' || best.state === 'returning' || best.state === 'recharging');
+      if (isFreeNow && !bestFree) best = rv;
+      else if (isFreeNow === bestFree) {
+        if (rv.queue.length < best.queue.length || (rv.queue.length === best.queue.length && rv.charge > best.charge)) best = rv;
+      }
+    }
+    if (!best) {
+      showToast('No Rover charge available — waiting for recharge!', 'warn');
+      return null;
+    }
+    best.charge--;
+    if (best.state === 'idle' || best.state === 'returning' || best.state === 'recharging') {
+      best.rechargeT = 0;
+      best.task = task;
+      best.state = 'going';
+    } else {
+      best.queue.push(task);
+    }
+    return best;
+  }
+
+  // =========================================================================
+  // 6. DISCRETE MILESTONES, ZONE UNLOCKS & STAGE CHECKS
+  // =========================================================================
+  function addPlanetaryStat(stat, amount) {
+    if (stat === 'warmth') state.warmth += amount;
+    else if (stat === 'atmo') state.atmo += amount;
+    else if (stat === 'vitality') state.vitality += amount;
+    checkMilestones();
+    updateHUD();
+  }
+
+  function checkMilestones() {
+    for (const [zStr, zInfo] of Object.entries(ZONES)) {
+      const z = Number(zStr);
+      if (!state.zonesUnlocked.has(z) && zInfo.req()) {
+        state.zonesUnlocked.add(z);
+        onZoneUnlocked(z);
+      }
+    }
+  }
+
+  function onZoneUnlocked(z) {
+    if (z === 1) {
+      showToast('🔥 THAW! Frozen Basin melted — Water Lakes revealed & ALGAE unlocked!', 'good');
+      // Drop a couple starter Spores in the newly thawed basin!
+      spawnItem('spore_1', -3, -1);
+      spawnItem('spore_1', -2, 0);
+      spawnItem('spore_2', -2, -1);
+    } else if (z === 2) {
+      showToast('💨 THIN AIR! Dust Flats cleared — MUSHROOM GROVES unlocked on Stone!', 'good');
+      spawnItem('atmo_2', 3, -1);
+      spawnItem('spore_2', 2, 0);
+    } else if (z === 3) {
+      showToast('🔥 DEEP THAW! Deep Permafrost melted — Orbital Thruster Relay revealed!', 'good');
+      spawnItem('ember_3', -6, 0);
+    } else if (z === 4) {
+      showToast('💨 BREATHABLE SKIES! Outer Badlands cleared!', 'good');
+      spawnItem('atmo_3', 6, 0);
+    } else if (z === 5) {
+      showToast('🚀 COLONY SUMMIT UNLOCKED! Power the Colony Landing Beacon to call the Colony Ship!', 'good');
+    }
+    if (state.warmth >= 45 && state.atmo >= 45 && (z === 3 || z === 4)) {
+      showToast('🌿 STAGE 4: Breathable World! MEADOWS (Dirt) & BLOOMING OASES (Sand) unlocked!', 'good');
+    }
+  }
+
+  function getStageLabel() {
+    if (state.colonyLanded) return 'Stage 5: Colony Founded!';
+    if (state.zonesUnlocked.has(5)) return 'Finale: Call Colony Ship';
+    if (state.warmth >= 45 && state.atmo >= 45) return 'Stage 4: Breathable World';
+    if (state.atmo >= 15 && state.warmth >= 15) return 'Stage 3: Moss & Mushrooms';
+    if (state.warmth >= 15) return 'Stage 2: Thaw & Algae';
+    if (state.atmo >= 15) return 'Stage 2: Clearing Skies';
+    return 'Stage 1: Barren Landing';
+  }
+
+  // =========================================================================
+  // 7. PURE 2->1 MERGE & BINARY DOWNGRADE
+  // =========================================================================
+  function canMergeDefs(a, b) {
+    if (a !== b) return false;
+    const def = DEFS[a];
+    return !!(def && def.chain && !def.maxTier);
+  }
+
+  function performMergeOnTarget(targetItem, sourceDefId, onConsumedSource) {
+    const def = DEFS[targetItem.defId];
+    if (!canMergeDefs(targetItem.defId, sourceDefId)) return false;
+    const nextDef = CHAINS[def.chain].tiers[def.tierIdx + 1];
+
+    if (def.bType === 'dock') {
+      const rv = state.rovers.find(r => r.dockUid === targetItem.uid);
+      if (rv && rv.state !== 'idle' && rv.state !== 'recharging') {
+        showToast('Wait for Rover to finish its task before merging Docks', 'warn');
+        return false;
+      }
+    }
+    const ok = onConsumedSource();
+    if (ok === false) return false;
+
+    const wasInstalled = targetItem.installed;
+    if (def.bType === 'dock') state.rovers = state.rovers.filter(rv => rv.dockUid !== targetItem.uid);
+
+    targetItem.defId = nextDef.id;
+    targetItem.installed = wasInstalled && nextDef.kind === 'extractor';
+    targetItem.cycleT = 0;
+    if (nextDef.bType === 'dock') addRoverForDock(targetItem);
+
+    showToast(`Merged → ${nextDef.name}!`, 'good');
+    updateHUD();
+    return true;
+  }
+
+  function computeBioRemainder(chainKey, power, cost) {
+    const rem = power - cost;
+    if (rem === 1) return [CHAINS[chainKey].tiers[2].id];
+    return [];
+  }
+
+  // =========================================================================
+  // 8. STATION FEEDING, BIO PLANTING & EXTRACTOR INSTALLATION
+  // =========================================================================
+  function isAdjacentToHydrationOrLife(q, r) {
+    for (const nb of getNeighbors(q, r)) {
+      if (!isZoneOpen(nb.zone)) continue;
+      const info = TERRAIN[nb.terrain];
+      if (info.isWater || info.isLiving) return true;
+      const it = getItemAt(nb.q, nb.r);
+      if (it && DEFS[it.defId].isLushAnchor) return true;
+    }
+    return false;
+  }
+
+  function canItemSitOnTile(defId, tile) {
+    if (!tile || !isZoneOpen(tile.zone) || tile.activeTimer || tile.overlayPod) return false;
+    const def = DEFS[defId];
+    const info = TERRAIN[tile.terrain];
+    if (info.buildable) return true;
+    if (def.kind === 'extractor') {
+      if (def.reqNode && info.nodeType === def.reqNode) return true;
+      if (def.reqLiving && info.isLiving) return true;
+    }
+    return false;
+  }
+
+  function isExtractorValidOnTile(item, tile) {
+    const def = DEFS[item.defId];
+    if (def.kind !== 'extractor' || !tile) return false;
+    const info = TERRAIN[tile.terrain];
+    if (def.reqNode) return info.nodeType === def.reqNode;
+    if (def.reqLiving) return !!info.isLiving;
+    return false;
+  }
+
+  function tryFeedStation(item, tile) {
+    if (!tile || !isZoneOpen(tile.zone) || !tile.stationData || tile.activeTimer) return false;
+    const def = DEFS[item.defId];
+    const st = tile.stationData;
+
+    if (st.kind === 'colony') {
+      if (state.colonyLanded) { showToast('Colony Ship already landed!', 'good'); return false; }
+      let slot = null;
+      if (def.kind === 'module' && def.stat === 'warmth' && def.modLv >= 2 && !st.need.warmth) slot = 'warmth';
+      else if (def.kind === 'module' && def.stat === 'atmo' && def.modLv >= 2 && !st.need.atmo) slot = 'atmo';
+      else if (def.kind === 'bio' && def.bioType === 'flora' && !st.need.flora) slot = 'flora';
+      if (!slot) {
+        showToast('Colony Beacon needs: Thermal Reactor II+, Atmo Condenser II+, & Flora Planter!', 'warn');
+        return false;
+      }
+      const rv = assignRoverTask({ type: 'install_colony', q: tile.q, r: tile.r, dur: 1.5, slot, modName: def.short });
+      if (!rv) return false;
+      state.items.delete(item.uid);
+      showToast(`Rover ${rv.queue.length ? 'queued' : 'installing'} ${def.name} on Colony Beacon!`, 'good');
+      updateHUD();
+      return true;
+    }
+
+    // Thermal Station or Atmo Spire
+    if (def.kind !== 'module' || def.stat !== st.kind) {
+      showToast(`This station accepts ${st.kind === 'warmth' ? 'Thermal' : 'Atmo'} Modules!`, 'warn');
+      return false;
+    }
+    if (def.modLv < st.level) {
+      const reqName = CHAINS[st.kind === 'warmth' ? 'ember' : 'atmo'].tiers[st.level + 1].name;
+      showToast(`Station Lv.${st.level} requires ${reqName} or higher!`, 'warn');
+      return false;
+    }
+    const rv = assignRoverTask({ type: 'install_station', q: tile.q, r: tile.r, dur: 1.5, stat: st.kind, boost: def.boost, label: def.short });
+    if (!rv) return false;
+    state.items.delete(item.uid);
+    showToast(`Rover ${rv.queue.length ? 'queued' : 'installing'} ${def.name} (+${def.boost} ${st.kind})!`, 'good');
+    updateHUD();
+    return true;
+  }
+
+  function checkBioAction(def, tile, mode = 'any') {
+    if (!def || def.kind !== 'bio' || !tile || !isZoneOpen(tile.zone) || tile.activeTimer || tile.overlayPod) return { ok: false };
+    const pow = def.power;
+
+    // Direct drop onto Water/Algae (Balanced Vitality: Algae +2, Reef +3!)
+    if (mode !== 'cleared' && def.bioType === 'spore') {
+      if (tile.terrain === 'water') {
+        if (state.warmth < 15) return { ok: false, reason: 'Need 15 Warmth to grow Algae' };
+        return { ok: true, cost: 1, nextTerrain: 'algae', vitGain: 2 };
+      }
+      if (tile.terrain === 'algae' && pow >= 2) {
+        return { ok: true, cost: 2, nextTerrain: 'reef', vitGain: 3 };
+      }
+    }
+
+    // Explicit Activate on Cleared Land (Mushrooms +3/+5; Meadows & Oases +6/+10!)
+    if (mode !== 'direct' && TERRAIN[tile.terrain].buildable) {
+      if (def.bioType === 'spore') {
+        if (tile.terrain === 'stone') {
+          if (state.atmo < 15) return { ok: false, reason: 'Need 15 Atmo to grow Mushroom Groves' };
+          if (!isAdjacentToHydrationOrLife(tile.q, tile.r)) return { ok: false, reason: 'Needs Water, Algae, Bio-Dome, or Living hex nearby' };
+          return { ok: true, cost: 1, nextTerrain: 'shroom', vitGain: 3 };
+        }
+        if (tile.terrain === 'shroom' && pow >= 2) {
+          return { ok: true, cost: 2, nextTerrain: 'canopy', vitGain: 5 };
+        }
+      }
+      if (def.bioType === 'flora') {
+        if (state.warmth < 45 || state.atmo < 45) return { ok: false, reason: 'Need 45 Warmth & 45 Atmo for Meadows & Oases!' };
+        if (tile.terrain === 'dirt') {
+          if (!isAdjacentToHydrationOrLife(tile.q, tile.r)) return { ok: false, reason: 'Needs Water, Algae, Bio-Dome, or Living hex nearby' };
+          return { ok: true, cost: 1, nextTerrain: 'meadow', vitGain: 6 };
+        }
+        if (tile.terrain === 'meadow' && pow >= 2) {
+          return { ok: true, cost: 2, nextTerrain: 'forest', vitGain: 10 };
+        }
+        if (tile.terrain === 'sand') {
+          if (!isAdjacentToHydrationOrLife(tile.q, tile.r)) return { ok: false, reason: 'Needs Water, Algae, Bio-Dome, or Living hex nearby' };
+          return { ok: true, cost: 1, nextTerrain: 'oasis', vitGain: 6 };
+        }
+        if (tile.terrain === 'oasis' && pow >= 2) {
+          return { ok: true, cost: 2, nextTerrain: 'sanctuary', vitGain: 10 };
+        }
+      }
+    }
+    return { ok: false };
+  }
+
+  function startBioPlant(bioItem, tile, mode) {
+    const def = DEFS[bioItem.defId];
+    const chk = checkBioAction(def, tile, mode);
+    if (!chk.ok) { if (chk.reason) showToast(chk.reason, 'warn'); return false; }
+    const remainders = computeBioRemainder(def.chain, def.power, chk.cost);
+    const rv = assignRoverTask({
+      type: 'install_bio', q: tile.q, r: tile.r, dur: 1.5,
+      workDur: def.dur, label: def.short, color: def.color,
+      nextTerrain: chk.nextTerrain, vitGain: chk.vitGain, remainders
+    });
+    if (!rv) return false;
+    state.items.delete(bioItem.uid);
+    state.selectedHex = null;
+    showToast(`Rover ${rv.queue.length ? 'queued' : 'planting'} ${TERRAIN[chk.nextTerrain].label}!`, 'good');
+    updateHUD();
+    return true;
+  }
+
+  // =========================================================================
+  // 9. LOOT TABLES (Staged — Zero Bio Drops Until Unlocked!)
+  // =========================================================================
+  function rollPodLoot(podType, bareFallback = false) {
+    const r = Math.random;
+    if (bareFallback) {
+      // Bare hand-mining yields 1 shard (true fallback; installed Extractors yield 2+ & auto-cycle!)
+      switch (podType) {
+        case 'ember_pod': return ['ember_1', ...(r() < 0.25 ? ['drill_1'] : [])];
+        case 'alloy_pod': return ['atmo_1',  ...(r() < 0.25 ? ['sifter_1'] : [])];
+        case 'spore_pod': return ['spore_1', ...(r() < 0.22 ? ['tap_1'] : [])];
+        case 'seed_pod':  return ['seed_1',  ...(r() < 0.22 ? ['dome_1'] : [])];
+        default:          return [r() < 0.5 ? 'spore_1' : 'seed_1', ...(r() < 0.22 ? ['dome_1'] : [])];
+      }
+    }
+    switch (podType) {
+      case 'ember_pod': return ['ember_1', 'ember_1', ...(r() < 0.35 ? ['drill_1'] : [])];
+      case 'ember_pod_rich': return ['ember_2', 'ember_1', ...(r() < 0.45 ? ['drill_1'] : [])];
+      case 'alloy_pod': return ['atmo_1', 'atmo_1', ...(r() < 0.35 ? ['sifter_1'] : [])];
+      case 'alloy_pod_rich': return ['atmo_2', 'atmo_1', ...(r() < 0.45 ? ['sifter_1'] : [])];
+      case 'frost_pod': return ['ember_1', 'atmo_1', ...(r() < 0.25 ? ['spore_1'] : [])];
+      case 'spore_pod': return ['spore_1', 'spore_1', ...(r() < 0.30 ? [r() < 0.5 ? 'tap_1' : 'dome_1'] : [])];
+      case 'spore_pod_rich': return ['spore_2', 'spore_1', ...(r() < 0.45 ? ['dome_1'] : ['tap_1'])];
+      case 'seed_pod': return ['seed_1', 'seed_1', ...(r() < 0.32 ? ['dome_1'] : [])];
+      case 'seed_pod_rich': return ['seed_2', 'seed_1', ...(r() < 0.45 ? ['dome_1'] : [])];
+      case 'bio_pod': return ['spore_1', 'seed_1', ...(r() < 0.35 ? ['dome_1'] : [])];
+      case 'bio_pod_rich': return ['spore_2', 'seed_2', ...(r() < 0.45 ? ['dome_1'] : ['dock_1'])];
+      default: return ['ember_1', 'atmo_1'];
+    }
+  }
+
+  function rollRareCrateLoot(crateDefId) {
+    const r = Math.random;
+    const mods1 = ['ember_3', 'atmo_3', ...(state.warmth >= 15 ? ['spore_3'] : [])];
+    const mods2 = ['ember_4', 'atmo_4', ...(state.atmo >= 15 ? ['seed_3'] : ['spore_3'])];
+    const parts = ['drill_1', 'sifter_1', 'dock_1', ...(state.warmth >= 15 ? ['tap_1', 'dome_1'] : [])];
+    if (crateDefId === 'rare_crate_1') {
+      return [mods1[Math.floor(r() * mods1.length)], 'dock_1', parts[Math.floor(r() * parts.length)]];
+    }
+    if (crateDefId === 'rare_crate_2') {
+      return [mods2[Math.floor(r() * mods2.length)], 'dock_2', 'drill_2', 'sifter_2'];
+    }
+    return ['ember_4', 'atmo_4', 'dock_2', 'dome_2', 'seed_3'];
+  }
+
+  function findFreeBuildableHex(nearQ, nearR) {
+    let best = null, bestD = Infinity;
+    for (const tile of state.tiles.values()) {
+      if (!isZoneOpen(tile.zone) || !TERRAIN[tile.terrain].buildable || tile.activeTimer || tile.overlayPod) continue;
+      if (getItemAt(tile.q, tile.r)) continue;
+      const d = hexDist(nearQ, nearR, tile.q, tile.r);
+      if (d < bestD) { bestD = d; best = [tile.q, tile.r]; }
+    }
+    return best;
+  }
+
+  function unpackListSafely(defIds, nearQ, nearR) {
+    const remaining = [];
+    let placed = 0;
+    for (const id of defIds) {
+      const spot = findFreeBuildableHex(nearQ, nearR);
+      if (spot) {
+        const it = spawnItem(id, spot[0], spot[1]);
+        if (DEFS[id].bType === 'dock') addRoverForDock(it);
+        placed++;
+      } else {
+        remaining.push(id);
+      }
+    }
+    return { placed, remaining };
+  }
+
+  // =========================================================================
+  // 10. SIMULATION TICK (Independent Timers, Auto-Extractors, Rover Battery)
+  // =========================================================================
+  const VISUAL_EVENTS = [
+    '☀ Golden Sunburst — warm light sweeps across the basin.',
+    '🌬 Soft Atmospheric Breeze — dust settles along the horizon.',
+    '🌧 Light Mist Shower — droplets shimmer across thawed stone.',
+    '✨ Aurora Glimmer — faint planetary magnetosphere ribbons appear overhead.'
+  ];
+
+  function stepSim(dt) {
+    // 1. Visual-Only Cozy Events (No free item spam!)
+    state.eventTimer -= dt;
+    if (state.eventTimer <= 0) {
+      state.eventTimer = 65 + Math.random() * 45;
+      const msg = VISUAL_EVENTS[Math.floor(Math.random() * VISUAL_EVENTS.length)];
+      showToast(msg, 'event');
+    }
+
+    // 2. Independent Tile Countdowns (Run WITHOUT needing Rover to stay!)
+    for (const tile of state.tiles.values()) {
+      if (!tile.activeTimer) continue;
+      tile.activeTimer.t += dt;
+      if (tile.activeTimer.t >= tile.activeTimer.dur) {
+        const w = tile.activeTimer;
+        tile.activeTimer = null;
+        if (w.kind === 'station') {
+          const st = tile.stationData;
+          st.fed++;
+          if (st.fed >= st.neededPerLv && st.level < 3) {
+            st.level++;
+            st.fed = 0;
+            showToast(`${TERRAIN[tile.terrain].label} upgraded to Lv.${st.level}!`, 'good');
+          }
+          addPlanetaryStat(w.stat, w.boost);
+        } else if (w.kind === 'colony') {
+          const st = tile.stationData;
+          st.need[w.slot] = true;
+          showToast(`Colony Beacon: ${w.slot.toUpperCase()} module online!`, 'good');
+          if (st.need.warmth && st.need.atmo && st.need.flora) {
+            triggerColonyFinale();
+          }
+          updateHUD();
+        } else if (w.kind === 'obstacle') {
+          const info = TERRAIN[tile.terrain];
+          tile.terrain = info.reveal;
+          spawnPodItem(tile.q, tile.r, POD_NAMES[info.pod], rollPodLoot(info.pod));
+          updateHUD();
+        } else if (w.kind === 'bio') {
+          tile.terrain = w.nextTerrain;
+          // No self-multiplying Spore flood! Only spawn Pod if binary downgrade left a lower-tier planter.
+          if (w.remainders && w.remainders.length > 0) {
+            if (TERRAIN[tile.terrain].buildable && !getItemAt(tile.q, tile.r)) {
+              spawnPodItem(tile.q, tile.r, 'Planter Remainder', w.remainders);
+            } else {
+              tile.overlayPod = { kind: 'pod', podName: 'Planter Remainder', contents: w.remainders };
+            }
+          }
+          addPlanetaryStat('vitality', w.vitGain);
+        }
+      }
+    }
+
+    // 3. Auto-Cycling Installed Extractors (+ 4x Speed when a Rover is Assisting!)
+    const extMult = state.perks.fastExtract ? 1.5 : 1.0;
+    for (const item of state.items.values()) {
+      const def = DEFS[item.defId];
+      if (def.kind !== 'extractor' || !item.installed) continue;
+      const tile = getTile(item.q, item.r);
+      if (!tile || !isExtractorValidOnTile(item, tile) || tile.overlayPod) continue;
+      const assisting = state.rovers.some(rv => rv.state === 'working' && rv.task && rv.task.type === 'assist_extractor' && rv.task.extUid === item.uid);
+      item.cycleT += dt * extMult * (assisting ? 4.0 : 1.0);
+      if (item.cycleT >= def.cycle) {
+        item.cycleT = 0;
+        let podType = def.podType;
+        if (def.reqLiving) {
+          const tInfo = TERRAIN[tile.terrain];
+          podType = def.richTier ? tInfo.richPod : tInfo.harvestPod;
+        }
+        tile.overlayPod = { kind: 'pod', podName: POD_NAMES[podType] || 'Resource Pod', contents: rollPodLoot(podType) };
+      }
+    }
+
+    // 4. Rovers (Interruptible Recharging + Immediate Return + Task Queueing + Extractor Assist!)
+    const roverMult = state.perks.fastRover ? 1.5 : 1.0;
+    const rechargeDur = state.perks.fastCharge ? 4.0 : 8.0;
+
+    for (const rv of state.rovers) {
+      const dock = state.items.get(rv.dockUid);
+      if (!dock) continue;
+      const dockDef = DEFS[dock.defId];
+      const home = axialToWorld(dock.q, dock.r, state.hexSize);
+      const spd = 195 * (dockDef.speed || 1.0) * roverMult;
+      const workSpd = (dockDef.speed || 1.0) * roverMult;
+
+      if (rv.state === 'idle') {
+        if (rv.queue.length > 0) {
+          rv.task = rv.queue.shift();
+          rv.state = 'going';
+        } else {
+          const distHome = Math.hypot(rv.x - home.x, rv.y - home.y);
+          if (distHome > 4) {
+            rv.state = 'returning'; // Immediately head home when no tasks remain!
+          } else if (rv.charge < rv.maxCharge) {
+            rv.state = 'recharging';
+            rv.rechargeT = 0;
+          }
+        }
+      } else if (rv.state === 'going') {
+        const tgt = axialToWorld(rv.task.q, rv.task.r, state.hexSize);
+        if (moveToward(rv, tgt.x, tgt.y, spd * dt)) {
+          rv.state = 'working';
+          rv.workT = 0;
+        }
+      } else if (rv.state === 'working') {
+        if (rv.task.type === 'assist_extractor') {
+          // Stay right on the Extractor turbo-boosting it at 4x until its Pod pops (or extractor removed)!
+          const ext = state.items.get(rv.task.extUid);
+          const tile = getTile(rv.task.q, rv.task.r);
+          if (!ext || !tile || !ext.installed || tile.overlayPod) {
+            rv.task = null;
+            if (rv.queue.length > 0) { rv.task = rv.queue.shift(); rv.state = 'going'; }
+            else rv.state = 'returning';
+            updateHUD();
+          }
+        } else {
+          rv.workT += dt * workSpd;
+          if (rv.workT >= rv.task.dur) {
+            completeRoverWork(rv);
+            rv.task = null;
+            if (rv.queue.length > 0) {
+              rv.task = rv.queue.shift();
+              rv.state = 'going';
+            } else {
+              rv.state = 'returning'; // Return immediately if no tasks remaining!
+            }
+            updateHUD();
+          }
+        }
+      } else if (rv.state === 'returning') {
+        if (rv.queue.length > 0) {
+          rv.task = rv.queue.shift();
+          rv.state = 'going';
+        } else if (moveToward(rv, home.x, home.y, spd * dt)) {
+          if (rv.charge < rv.maxCharge) {
+            rv.state = 'recharging';
+            rv.rechargeT = 0;
+          } else {
+            rv.state = 'idle';
+          }
+        }
+      } else if (rv.state === 'recharging') {
+        rv.x = home.x; rv.y = home.y;
+        rv.rechargeT += dt;
+        if (rv.rechargeT >= rechargeDur) {
+          rv.rechargeT = 0;
+          rv.charge = Math.min(rv.maxCharge, rv.charge + 1);
+          if (rv.charge >= rv.maxCharge) rv.state = 'idle';
+          updateHUD();
+        }
+      }
+    }
+
+    // Camera WASD pan
+    const panSpd = (360 / state.zoom) * dt;
+    if (state.keys['KeyW'] || state.keys['ArrowUp']) state.camY -= panSpd;
+    if (state.keys['KeyS'] || state.keys['ArrowDown']) state.camY += panSpd;
+    if (state.keys['KeyA'] || state.keys['ArrowLeft']) state.camX -= panSpd;
+    if (state.keys['KeyD'] || state.keys['ArrowRight']) state.camX += panSpd;
+  }
+
+  function completeRoverWork(rv) {
+    const t = rv.task;
+    const tile = getTile(t.q, t.r);
+    if (!tile) return;
+
+    if (t.type === 'install_station') {
+      tile.activeTimer = { kind: 'station', stat: t.stat, boost: t.boost, label: t.label, color: t.stat === 'warmth' ? '#f26a36' : '#38bdf8', t: 0, dur: 4 };
+    } else if (t.type === 'install_colony') {
+      tile.activeTimer = { kind: 'colony', slot: t.slot, label: t.modName, color: '#b7f0ad', t: 0, dur: 4 };
+    } else if (t.type === 'install_obstacle') {
+      const info = TERRAIN[tile.terrain];
+      tile.activeTimer = { kind: 'obstacle', label: 'CLEAR', color: '#f4a261', t: 0, dur: info.dur };
+    } else if (t.type === 'install_bio') {
+      tile.activeTimer = {
+        kind: 'bio', label: t.label, color: t.color, t: 0, dur: t.workDur,
+        nextTerrain: t.nextTerrain, vitGain: t.vitGain, remainders: t.remainders
+      };
+    } else if (t.type === 'install_extractor') {
+      const ext = state.items.get(t.extUid);
+      if (ext) {
+        ext.installed = true;
+        ext.cycleT = 0;
+        showToast(`${DEFS[ext.defId].name} installed! Now auto-cycling (double-click to Rover Assist 4×)!`, 'good');
+      }
+    } else if (t.type === 'hand_harvest') {
+      const info = TERRAIN[tile.terrain];
+      const podType = info.isLiving ? info.harvestPod : info.fallbackPod;
+      tile.overlayPod = { kind: 'pod', podName: POD_NAMES[podType], contents: rollPodLoot(podType, true) };
+      showToast(`Hand-mined ${POD_NAMES[podType]} (1 shard) — install an Extractor for 2+!`, 'good');
+    } else if (t.type === 'salvage_wreck') {
+      const w = TERRAIN[tile.terrain].wreck;
+      tile.wreckRuns--;
+      if (tile.wreckRuns <= 0) {
+        tile.terrain = 'stone';
+        spawnItem(w.crateId, tile.q, tile.r);
+        showToast(`Wreck fully salvaged & cleared! Dropped final ${DEFS[w.crateId].name}!`, 'good');
+      } else {
+        tile.overlayPod = { kind: 'crate', defId: w.crateId };
+        showToast(`Salvaged ${DEFS[w.crateId].name} (${tile.wreckRuns} run left on wreck)`, 'good');
+      }
+    } else if (t.type === 'scan_landmark') {
+      const lm = TERRAIN[tile.terrain].upgradeLm;
+      tile.lmDone = true;
+      state.perks[lm.id] = true;
+      showToast(`MICROCHIP UNLOCKED: ${lm.name}! (${lm.desc})`, 'good');
+    }
+  }
+
+  function triggerColonyFinale() {
+    state.colonyLanded = true;
+    const mins = Math.max(1, Math.round((performance.now() - state.startTime) / 60000));
+    const living = [...state.tiles.values()].filter(t => TERRAIN[t.terrain].isLiving).length;
+    document.getElementById('victoryStats').textContent =
+      `Warmth: ${state.warmth} · Atmo: ${state.atmo} · Vitality: ${state.vitality} · Living Hexes: ${living} · Time: ~${mins} min`;
+    document.getElementById('victoryModal').classList.remove('hidden');
+    updateHUD();
+  }
+
+  function moveToward(obj, tx, ty, step) {
+    const dx = tx - obj.x, dy = ty - obj.y, d = Math.hypot(dx, dy);
+    if (d <= step) { obj.x = tx; obj.y = ty; return true; }
+    obj.x += (dx / d) * step; obj.y += (dy / d) * step;
+    return false;
+  }
+
+  // =========================================================================
+  // 11. RENDERING (Compact Hexes + Phased Fog Veils + Colony Ship)
+  // =========================================================================
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  let hoverHex = null;
+  let drag = null;
+
+  function screenToWorld(sx, sy) {
+    return { x: (sx - canvas.clientWidth / 2) / state.zoom + state.camX, y: (sy - canvas.clientHeight / 2) / state.zoom + state.camY };
+  }
+  function worldToScreen(wx, wy) {
+    return { x: (wx - state.camX) * state.zoom + canvas.clientWidth / 2, y: (wy - state.camY) * state.zoom + canvas.clientHeight / 2 };
+  }
+  function drawHexPath(cx, cy, size) {
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const ang = (Math.PI / 180) * (60 * i - 30);
+      const x = cx + size * Math.cos(ang), y = cy + size * Math.sin(ang);
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+  }
+
+  function render() {
+    const dpr = window.devicePixelRatio || 1;
+    const W = canvas.clientWidth, H = canvas.clientHeight;
+    if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
+      canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = '#11161d';
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.save();
+    ctx.translate(W / 2, H / 2);
+    ctx.scale(state.zoom, state.zoom);
+    ctx.translate(-state.camX, -state.camY);
+
+    const S = state.hexSize;
+    const lockedCenters = {}; // zone -> { sumX, sumY, n }
+
+    // 1. Draw Hex Tiles
+    for (const tile of state.tiles.values()) {
+      const { x, y } = axialToWorld(tile.q, tile.r, S);
+      const info = TERRAIN[tile.terrain];
+      const open = isZoneOpen(tile.zone);
+
+      drawHexPath(x, y, S - 0.8);
+      ctx.fillStyle = info.fill; ctx.fill();
+      ctx.lineWidth = 1.2; ctx.strokeStyle = info.stroke; ctx.stroke();
+
+      if (!open) {
+        // Phased Ice / Dust / Summit Fog Overlay
+        const zInfo = ZONES[tile.zone];
+        drawHexPath(x, y, S - 0.5);
+        ctx.fillStyle = zInfo.veil; ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.12)'; ctx.stroke();
+        if (!lockedCenters[tile.zone]) lockedCenters[tile.zone] = { x: 0, y: 0, n: 0 };
+        lockedCenters[tile.zone].x += x; lockedCenters[tile.zone].y += y; lockedCenters[tile.zone].n++;
+        // Subtle peek of buried wrecks/landmarks through the fog!
+        if (info.wreck || info.upgradeLm || info.station === 'colony') {
+          ctx.strokeStyle = 'rgba(255,255,255,0.38)'; ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.arc(x, y, 8, 0, Math.PI * 2); ctx.stroke();
+        }
+        continue;
+      }
+
+      // Open Hex Details
+      if (info.nodeType === 'mountain') {
+        ctx.fillStyle = '#473834';
+        ctx.beginPath(); ctx.moveTo(x - 11, y + 10); ctx.lineTo(x, y - 12); ctx.lineTo(x + 11, y + 10); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#f26a36'; ctx.beginPath(); ctx.arc(x, y - 4, 2.5, 0, Math.PI * 2); ctx.fill();
+      } else if (info.nodeType === 'geyser') {
+        ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(x, y, 8, 0, Math.PI * 2); ctx.stroke();
+      } else if (info.nodeType === 'spire') {
+        ctx.fillStyle = '#7dd3fc';
+        ctx.beginPath(); ctx.moveTo(x, y - 13); ctx.lineTo(x + 7, y + 6); ctx.lineTo(x, y + 11); ctx.lineTo(x - 7, y + 6); ctx.closePath(); ctx.fill();
+      } else if (info.livingKind === 'algae') {
+        ctx.fillStyle = tile.terrain === 'reef' ? '#5eead4' : '#99f6e4';
+        ctx.beginPath(); ctx.arc(x - 8, y - 5, 3.5, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(x + 7, y + 5, 3, 0, Math.PI * 2); ctx.fill();
+      } else if (info.livingKind === 'shroom') {
+        ctx.fillStyle = tile.terrain === 'canopy' ? '#c084fc' : '#a78bfa';
+        ctx.beginPath(); ctx.arc(x - 7, y - 5, 4.5, Math.PI, 0); ctx.fill();
+        ctx.beginPath(); ctx.arc(x + 7, y + 4, 4, Math.PI, 0); ctx.fill();
+      } else if (info.livingKind === 'forest') {
+        ctx.fillStyle = tile.terrain === 'forest' ? '#14532d' : '#2d6a4f';
+        ctx.beginPath(); ctx.arc(x - 7, y - 5, 4.5, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(x + 7, y + 4, 3.5, 0, Math.PI * 2); ctx.fill();
+      } else if (info.livingKind === 'oasis') {
+        ctx.fillStyle = '#2d8a4e'; ctx.fillRect(x - 9, y - 8, 3.5, 8);
+        ctx.fillStyle = '#f472b6'; ctx.beginPath(); ctx.arc(x - 7, y - 9, 2.2, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // Fixed Terraforming Stations & Colony Beacon
+      if (tile.stationData) {
+        const st = tile.stationData;
+        drawHexPath(x, y, S - 3);
+        ctx.lineWidth = 2.6; ctx.strokeStyle = info.stroke; ctx.stroke();
+        if (st.kind === 'colony') {
+          if (state.colonyLanded) {
+            ctx.fillStyle = '#f8fafc'; ctx.strokeStyle = '#6cc551'; ctx.lineWidth = 2.5;
+            ctx.beginPath(); ctx.moveTo(x, y - 16); ctx.lineTo(x + 12, y + 10); ctx.lineTo(x - 12, y + 10); ctx.closePath(); ctx.fill(); ctx.stroke();
+            drawBadge(x, y + 14, 'COLONY ✓', '#2d6a4f');
+          } else {
+            const doneC = (st.need.warmth?1:0)+(st.need.atmo?1:0)+(st.need.flora?1:0);
+            drawLabel(x, y - 4, 'BEACON', '#eafff2', 8.5, true);
+            drawBadge(x, y + 10, `${doneC}/3 MODS`, '#1d4d32');
+          }
+        } else {
+          drawLabel(x, y - 5, `${info.short} L${st.level}`, '#fff', 8.2, true);
+          const badgeTxt = st.level >= 3 ? 'MAX ★' : `${st.fed}/${st.neededPerLv}`;
+          drawBadge(x, y + 9, badgeTxt, st.kind === 'warmth' ? '#a83c1c' : '#185a85');
+        }
+      } else if (info.wreck) {
+        drawHexPath(x, y, S - 3.5); ctx.strokeStyle = info.stroke; ctx.lineWidth = 2.4; ctx.stroke();
+        drawLabel(x, y - 4, info.short, '#fff', 8, true);
+        drawBadge(x, y + 9, `${tile.wreckRuns} LEFT`, '#7c451c');
+      } else if (info.upgradeLm) {
+        drawHexPath(x, y, S - 3.5); ctx.strokeStyle = tile.lmDone ? '#52b788' : info.stroke; ctx.lineWidth = 2.4; ctx.stroke();
+        drawLabel(x, y - 4, info.short, '#fff', 8.5, true);
+        drawBadge(x, y + 9, tile.lmDone ? 'ONLINE ✓' : 'SCAN', tile.lmDone ? '#2d6a4f' : '#234a6b');
+      } else if (info.short) {
+        const dark = info.obstacle && tile.terrain !== 'obs_rock' || info.livingKind === 'oasis';
+        drawLabel(x, y, info.short, dark ? '#1f2933' : '#e6eef8', 8, true);
+      }
+
+      // Independent countdown ring (Running WITHOUT Rover!)
+      if (tile.activeTimer) {
+        const w = tile.activeTimer;
+        const pct = Math.min(1, w.t / w.dur);
+        ctx.fillStyle = 'rgba(0,0,0,0.5)';
+        ctx.beginPath(); ctx.arc(x, y, S * 0.64, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = w.color; ctx.lineWidth = 3.5;
+        ctx.beginPath(); ctx.arc(x, y, S * 0.56, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * pct); ctx.stroke();
+        drawLabel(x, y - 3, w.label, '#fff', 8, true);
+        drawLabel(x, y + 7, `${Math.ceil(Math.max(0, w.dur - w.t))}s`, '#ffd166', 8, true);
+      }
+    }
+
+    // 2. Locked Zone Labels (Placed cleanly inside each locked zone, screen-sized so zooming never bloats them!)
+    ctx.restore();
+    for (const [zStr, zInfo] of Object.entries(ZONES)) {
+      const z = Number(zStr);
+      if (isZoneOpen(z) || !zInfo.labelHex) continue;
+      const wp = axialToWorld(zInfo.labelHex[0], zInfo.labelHex[1], S);
+      const sp = worldToScreen(wp.x, wp.y);
+      if (sp.x < -100 || sp.x > W + 100 || sp.y < -50 || sp.y > H + 50) continue;
+      const lines = zInfo.label.split('\n');
+      ctx.save();
+      ctx.font = '700 11px system-ui, sans-serif';
+      const w1 = ctx.measureText(lines[0]).width;
+      ctx.font = '600 10px system-ui, sans-serif';
+      const w2 = ctx.measureText(lines[1] || '').width;
+      const bw = Math.max(w1, w2) + 20;
+      const bh = 34;
+      ctx.globalAlpha = state.zoom > 1.35 ? 0.45 : 0.88;
+      ctx.fillStyle = 'rgba(15, 21, 29, 0.88)';
+      ctx.strokeStyle = zInfo.border; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.roundRect(sp.x - bw / 2, sp.y - bh / 2, bw, bh, 7); ctx.fill(); ctx.stroke();
+      drawLabel(sp.x, sp.y - 6, lines[0], '#ffffff', 11, true);
+      drawLabel(sp.x, sp.y + 8, lines[1] || '', zInfo.border, 10, true);
+      ctx.restore();
+    }
+    ctx.save();
+    ctx.translate(W / 2, H / 2);
+    ctx.scale(state.zoom, state.zoom);
+    ctx.translate(-state.camX, -state.camY);
+
+    // 3. Target Highlights while Dragging / Placing
+    const activeDefId = (drag && drag.mode === 'item' && drag.moved) ? state.items.get(drag.itemUid)?.defId
+      : (drag && drag.mode === 'overlay_crate' && drag.moved) ? drag.defId
+      : (state.pickedFrom ? state.pickedFrom.defId : null);
+
+    if (activeDefId) {
+      const aDef = DEFS[activeDefId];
+      for (const tile of state.tiles.values()) {
+        if (!isZoneOpen(tile.zone)) continue;
+        let hi = null;
+        if (aDef.kind === 'module' && tile.stationData) {
+          if (tile.stationData.kind === aDef.stat && aDef.modLv >= tile.stationData.level) hi = '#ffd166';
+          if (tile.stationData.kind === 'colony' && aDef.modLv >= 2) hi = '#b7f0ad';
+        } else if (aDef.kind === 'bio' && (checkBioAction(aDef, tile, 'direct').ok || (tile.stationData?.kind === 'colony' && aDef.bioType === 'flora'))) {
+          hi = '#6cc551';
+        } else if (aDef.kind === 'extractor') {
+          const info = TERRAIN[tile.terrain];
+          if (aDef.reqNode && info.nodeType === aDef.reqNode && !getItemAt(tile.q, tile.r)) hi = '#ffd166';
+          if (aDef.reqLiving && info.isLiving && !getItemAt(tile.q, tile.r)) hi = '#7bf1a8';
+        }
+        const occ = getItemAt(tile.q, tile.r);
+        if (occ && (!drag || occ.uid !== drag.itemUid) && canMergeDefs(occ.defId, activeDefId)) hi = '#4ecdc4';
+        if (hi) {
+          const { x, y } = axialToWorld(tile.q, tile.r, S);
+          drawHexPath(x, y, S - 2.5); ctx.strokeStyle = hi; ctx.lineWidth = 2.5; ctx.stroke();
+        }
+      }
+    }
+
+    // 4. Placed Items & Auto-Cycling Extractors
+    for (const item of state.items.values()) {
+      if (drag && drag.mode === 'item' && drag.moved && drag.itemUid === item.uid) continue;
+      const { x, y } = axialToWorld(item.q, item.r, S);
+      const isSel = state.selectedHex && state.selectedHex.q === item.q && state.selectedHex.r === item.r;
+      drawToken(x, y, item, S, false, isSel);
+    }
+
+    // 5. Overlay Pods / Crates
+    for (const tile of state.tiles.values()) {
+      if (!tile.overlayPod || !isZoneOpen(tile.zone)) continue;
+      if (drag && drag.mode === 'overlay_crate' && drag.moved && drag.origQ === tile.q && drag.origR === tile.r) continue;
+      const { x, y } = axialToWorld(tile.q, tile.r, S);
+      const op = tile.overlayPod;
+      ctx.save();
+      ctx.fillStyle = op.kind === 'crate' ? '#c77dff' : '#f4a261';
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.roundRect(x - 15, y - 11, 30, 22, 5); ctx.fill(); ctx.stroke();
+      drawLabel(x, y, op.kind === 'crate' ? DEFS[op.defId].short : `POD(${op.contents.length})`, '#11161d', 7.8, true);
+      ctx.restore();
+    }
+
+    // 6. Rovers with Onboard Battery Pips & Queued Task Indicators!
+    for (const rv of state.rovers) {
+      if (rv.task && rv.state === 'going') {
+        const tgt = axialToWorld(rv.task.q, rv.task.r, S);
+        ctx.save(); ctx.setLineDash([4, 4]); ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(rv.x, rv.y); ctx.lineTo(tgt.x, tgt.y); ctx.stroke(); ctx.restore();
+      }
+      // Show queued targets cleanly
+      if (rv.queue.length > 0) {
+        let prev = rv.task ? axialToWorld(rv.task.q, rv.task.r, S) : { x: rv.x, y: rv.y };
+        rv.queue.forEach((qt, idx) => {
+          const qp = axialToWorld(qt.q, qt.r, S);
+          ctx.save(); ctx.setLineDash([3, 4]); ctx.strokeStyle = 'rgba(255, 209, 102, 0.45)'; ctx.lineWidth = 1.3;
+          ctx.beginPath(); ctx.moveTo(prev.x, prev.y); ctx.lineTo(qp.x, qp.y); ctx.stroke(); ctx.restore();
+          drawBadge(qp.x, qp.y - 14, `Q${idx + 1}`, '#6b4f1d');
+          prev = qp;
+        });
+      }
+      ctx.fillStyle = '#ffffff'; ctx.strokeStyle = rv.state === 'recharging' ? '#38bdf8' : '#e76f51'; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.roundRect(rv.x - 9, rv.y - 7, 18, 14, 4); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = rv.state === 'working' ? '#ffd166' : (rv.charge === 0 ? '#e76f51' : '#38bdf8');
+      ctx.beginPath(); ctx.arc(rv.x + 2, rv.y, 3.5, 0, Math.PI * 2); ctx.fill();
+
+      // Tiny onboard charge pips above Rover
+      const pipW = 5, gap = 2, totW = rv.maxCharge * pipW + (rv.maxCharge - 1) * gap;
+      for (let i = 0; i < rv.maxCharge; i++) {
+        ctx.fillStyle = i < rv.charge ? '#ffd166' : '#26303d';
+        ctx.fillRect(rv.x - totW / 2 + i * (pipW + gap), rv.y - 13, pipW, 3.5);
+      }
+
+      if (rv.state === 'working' && rv.task) {
+        if (rv.task.type === 'assist_extractor') {
+          ctx.strokeStyle = '#4ecdc4'; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.arc(rv.x, rv.y, 14, 0, Math.PI * 2); ctx.stroke();
+          drawBadge(rv.x, rv.y + 14, '4× BOOST', '#1d6f6a');
+        } else {
+          const pct = Math.min(1, rv.workT / rv.task.dur);
+          ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2.6;
+          ctx.beginPath(); ctx.arc(rv.x, rv.y, 13, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * pct); ctx.stroke();
+        }
+      } else if (rv.state === 'recharging') {
+        const rDur = state.perks.fastCharge ? 4.0 : 8.0;
+        const pct = Math.min(1, rv.rechargeT / rDur);
+        ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.arc(rv.x, rv.y, 13, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * pct); ctx.stroke();
+      }
+    }
+
+    // 7. Hover & Selected Outlines
+    if (hoverHex && getTile(hoverHex.q, hoverHex.r) && isZoneOpen(getTile(hoverHex.q, hoverHex.r).zone)) {
+      const { x, y } = axialToWorld(hoverHex.q, hoverHex.r, S);
+      drawHexPath(x, y, S - 1.5); ctx.strokeStyle = 'rgba(255,255,255,0.42)'; ctx.lineWidth = 1.5; ctx.stroke();
+    }
+    if (state.selectedHex) {
+      const { x, y } = axialToWorld(state.selectedHex.q, state.selectedHex.r, S);
+      drawHexPath(x, y, S - 1.8); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.2; ctx.stroke();
+    }
+
+    // 8. Dragged / Picked Ghost
+    if (drag && drag.mode === 'item' && drag.moved) {
+      const item = state.items.get(drag.itemUid);
+      if (item) { const w = screenToWorld(drag.curX, drag.curY); drawToken(w.x, w.y, item, S, true, false); }
+    } else if (drag && drag.mode === 'overlay_crate' && drag.moved) {
+      const w = screenToWorld(drag.curX, drag.curY);
+      drawToken(w.x, w.y, { defId: drag.defId, contents: [] }, S, true, false);
+    } else if (state.pickedFrom && hoverHex) {
+      const { x, y } = axialToWorld(hoverHex.q, hoverHex.r, S);
+      drawToken(x, y, { defId: state.pickedFrom.defId, contents: [] }, S, true, false);
+    }
+
+    ctx.restore();
+    drawMinimap(W, H);
+    positionPopover();
+  }
+
+  function drawToken(x, y, item, S, lifted = false, selected = false) {
+    const def = DEFS[item.defId];
+    ctx.save();
+    if (lifted) { ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = 10; ctx.translate(0, -4); }
+    const r = S * 0.58;
+    if (def.kind === 'building' || def.kind === 'extractor') drawHexPath(x, y, S * 0.72);
+    else if (def.kind === 'pod' || def.kind === 'crate') { ctx.beginPath(); ctx.roundRect(x - r * 0.88, y - r * 0.76, r * 1.76, r * 1.52, 5); }
+    else if (def.kind === 'module' || def.kind === 'bio') { ctx.beginPath(); ctx.moveTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r, y); ctx.closePath(); }
+    else { ctx.beginPath(); ctx.arc(x, y, r * 0.80, 0, Math.PI * 2); }
+
+    ctx.fillStyle = def.color; ctx.fill();
+    ctx.lineWidth = selected ? 2.8 : (def.special ? 2.2 : 1.6);
+    ctx.strokeStyle = selected ? '#ffffff' : (def.special ? '#fff3b0' : '#1b2028');
+    ctx.stroke();
+
+    drawLabel(x, y, def.kind === 'pod' ? `POD(${item.contents.length})` : def.short, '#10151c', 8.0, true);
+
+    if (def.kind === 'extractor') {
+      const tile = getTile(item.q, item.r);
+      const valid = isExtractorValidOnTile(item, tile);
+      if (!valid) drawBadge(x, y + 13, `ON ${(def.reqNode || 'LIFE').toUpperCase()}`, '#6b3333');
+      else if (!item.installed) drawBadge(x, y + 13, 'INSTALLING', '#2a9d8f');
+      else {
+        const pct = Math.min(1, item.cycleT / def.cycle);
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.arc(x, y, S * 0.64, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * pct); ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawLabel(x, y, text, color, size = 9.5, bold = false) {
+    ctx.fillStyle = color; ctx.font = `${bold ? '700' : '600'} ${size}px system-ui, sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, x, y);
+  }
+  function drawBadge(x, y, text, bg) {
+    ctx.font = '700 7.5px system-ui, sans-serif';
+    const w = ctx.measureText(text).width + 7;
+    ctx.fillStyle = bg; ctx.beginPath(); ctx.roundRect(x - w / 2, y - 5, w, 10, 3); ctx.fill();
+    ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, x, y + 0.4);
+  }
+
+  function drawMinimap(W, H) {
+    const mw = 162, mh = 128, mx = W - mw - 12, my = H - mh - 12;
+    ctx.fillStyle = 'rgba(16, 21, 28, 0.92)'; ctx.strokeStyle = '#3d4859'; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.roundRect(mx, my, mw, mh, 8); ctx.fill(); ctx.stroke();
+    const cx = mx + mw / 2, cy = my + mh / 2 + 4, ms = 3.5;
+    for (const tile of state.tiles.values()) {
+      const p = axialToWorld(tile.q, tile.r, ms);
+      ctx.fillStyle = isZoneOpen(tile.zone) ? TERRAIN[tile.terrain].fill : ZONES[tile.zone].border;
+      ctx.globalAlpha = isZoneOpen(tile.zone) ? 1 : 0.42;
+      ctx.fillRect(cx + p.x - 2.1, cy + p.y - 2.1, 4.2, 4.2);
+    }
+    ctx.globalAlpha = 1;
+    const ratio = ms / state.hexSize;
+    const vw = (W / state.zoom) * ratio, vh = (H / state.zoom) * ratio;
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.1;
+    ctx.strokeRect(cx + state.camX * ratio - vw / 2, cy + state.camY * ratio - vh / 2, vw, vh);
+    drawLabel(mx + mw / 2, my + 9, 'PLANET MAP', '#9aa7b8', 8, true);
+  }
+
+  // =========================================================================
+  // 12. CONTEXTUAL POPOVER & ACTIONS
+  // =========================================================================
+  const popEl = document.getElementById('popover');
+
+  function positionPopover() {
+    if (!state.selectedHex || popEl.classList.contains('hidden')) return;
+    const w = axialToWorld(state.selectedHex.q, state.selectedHex.r, state.hexSize);
+    const s = worldToScreen(w.x, w.y);
+    const pw = popEl.offsetWidth || 268, ph = popEl.offsetHeight || 120;
+    const W = window.innerWidth, H = window.innerHeight;
+    let left = s.x + state.hexSize * state.zoom + 10;
+    let top = s.y - ph * 0.45;
+    if (left + pw > W - 14) left = s.x - state.hexSize * state.zoom - pw - 10;
+    left = Math.max(12, Math.min(W - pw - 12, left));
+    top = Math.max(66, Math.min(H - ph - 14, top));
+    popEl.style.left = `${left}px`; popEl.style.top = `${top}px`;
+  }
+
+  function renderPopover() {
+    if (!state.selectedHex) { popEl.classList.add('hidden'); return; }
+    const tile = getTile(state.selectedHex.q, state.selectedHex.r);
+    if (!tile || !isZoneOpen(tile.zone)) { popEl.classList.add('hidden'); return; }
+
+    const titleEl = document.getElementById('popTitle');
+    const subEl = document.getElementById('popSub');
+    const slotsEl = document.getElementById('popSlots');
+    const actEl = document.getElementById('popActions');
+    slotsEl.innerHTML = ''; slotsEl.classList.add('hidden'); actEl.innerHTML = '';
+
+    // 1. Overlay Pod / Crate
+    if (tile.overlayPod) {
+      popEl.classList.remove('hidden');
+      const op = tile.overlayPod;
+      if (op.kind === 'pod') {
+        titleEl.textContent = op.podName;
+        subEl.textContent = `Visible contents (${op.contents.length}) · Double-click to fast-unpack or pull an item:`;
+        slotsEl.classList.remove('hidden');
+        op.contents.forEach((cid, idx) => slotsEl.appendChild(makeSlotChip(cid, () => startPickFrom({ sourceType: 'overlay', q: tile.q, r: tile.r, idx, defId: cid }))));
+        actEl.appendChild(mkBtn('Unpack All', 'primary', () => unpackOverlayPod(tile)));
+      } else {
+        const cDef = DEFS[op.defId];
+        titleEl.textContent = cDef.name;
+        subEl.textContent = `Mystery Loot (${cDef.lootCount} items) · Drag directly off Wreck to merge 2→1, or open now!`;
+        actEl.appendChild(mkBtn('Open Now', 'primary', () => {
+          const loot = rollRareCrateLoot(op.defId);
+          const res = unpackListSafely(loot, tile.q, tile.r);
+          if (res.remaining.length === 0) { tile.overlayPod = null; state.selectedHex = null; showToast(`Opened ${cDef.name}!`, 'good'); }
+          else { tile.overlayPod = { kind: 'pod', podName: 'Crate Remainder', contents: res.remaining }; showToast(`Opened! ${res.remaining.length} overflow kept in Pod.`, 'warn'); }
+          updateHUD();
+        }));
+      }
+      positionPopover(); return;
+    }
+
+    // 2. Item / Building on hex
+    const item = getItemAt(tile.q, tile.r);
+    if (item) {
+      popEl.classList.remove('hidden');
+      const def = DEFS[item.defId];
+      if (def.kind === 'pod') {
+        titleEl.textContent = item.podName;
+        subEl.textContent = `Visible contents (${item.contents.length}) · Double-click to fast-unpack or pull an item:`;
+        slotsEl.classList.remove('hidden');
+        item.contents.forEach((cid, idx) => slotsEl.appendChild(makeSlotChip(cid, () => startPickFrom({ sourceType: 'pod', uid: item.uid, idx, defId: cid }))));
+        actEl.appendChild(mkBtn('Unpack All', 'primary', () => unpackBoardPod(item)));
+        positionPopover(); return;
+      }
+      if (def.kind === 'crate') {
+        titleEl.textContent = def.name;
+        subEl.textContent = `Mystery Loot (${def.lootCount} items)${def.maxTier ? '' : ' · Merge 2→1 for better loot!'}`;
+        actEl.appendChild(mkBtn('Open Now', 'primary', () => {
+          const loot = rollRareCrateLoot(def.id), cq = item.q, cr = item.r;
+          state.items.delete(item.uid);
+          const res = unpackListSafely(loot, cq, cr);
+          if (res.remaining.length > 0) { spawnPodItem(cq, cr, 'Crate Remainder', res.remaining); showToast(`Opened! ${res.remaining.length} kept in Pod.`, 'warn'); }
+          else { state.selectedHex = null; showToast(`Opened ${def.name}!`, 'good'); }
+          updateHUD();
+        }));
+        actEl.appendChild(makeRecycleBtn(item));
+        positionPopover(); return;
+      }
+      if (def.kind === 'bio') {
+        titleEl.textContent = `${def.name} (Power ${def.power})`;
+        const chk = checkBioAction(def, tile, 'cleared');
+        subEl.textContent = chk.reason || (def.bioType === 'spore' ? 'Drag onto Water→Algae, or Activate on Stone→Mushrooms.' : 'Activate on Moist Dirt→Meadow or Clean Sand→Oasis.');
+        if (chk.ok) actEl.appendChild(mkBtn(`Grow ${TERRAIN[chk.nextTerrain].label} (+${chk.vitGain} Vitality)`, 'primary', () => startBioPlant(item, tile, 'cleared')));
+        actEl.appendChild(makeRecycleBtn(item));
+        positionPopover(); return;
+      }
+      if (def.kind === 'module') {
+        titleEl.textContent = def.name;
+        subEl.textContent = `Drag onto a ${def.stat === 'warmth' ? 'Thermal Station' : 'Atmo Spire'} (+${def.boost} ${def.stat}) or merge 2→1 for higher tier!`;
+        actEl.appendChild(makeRecycleBtn(item));
+        positionPopover(); return;
+      }
+      if (def.kind === 'extractor') {
+        titleEl.textContent = def.name;
+        const valid = isExtractorValidOnTile(item, tile);
+        const effCycle = (def.cycle / (state.perks.fastExtract ? 1.5 : 1.0)).toFixed(0);
+        const roverInstalling = hasPendingTaskAt(tile.q, tile.r, ['install_extractor']);
+        const roverAssisting = hasPendingTaskAt(tile.q, tile.r, ['assist_extractor']);
+        subEl.textContent = !valid
+          ? `Drag directly ON a ${def.reqNode ? def.reqNode.toUpperCase() : 'LIVING'} hex to auto-harvest!`
+          : (!item.installed
+              ? (roverInstalling ? 'Rover is heading over to install this extractor (1.5s)...' : 'Placed on node — click Install to send a Rover (1.5s)!')
+              : (roverAssisting
+                  ? 'Rover assisting at 4× speed until Pod completes!'
+                  : `Auto-cycling every ${effCycle}s (yields 2+ shards). Double-click or click Assist to boost at 4× speed with Rover!`));
+        if (valid && !item.installed && !roverInstalling) {
+          actEl.appendChild(mkBtn('Install Now (1.5s)', 'primary', () => { dispatchExtractorInstall(item, tile); state.selectedHex = null; updateHUD(); }));
+        } else if (valid && item.installed && !tile.overlayPod && !roverAssisting) {
+          actEl.appendChild(mkBtn('Rover Assist (4× Speed)', 'primary', () => startExtractorAssist(item, tile)));
+        }
+        actEl.appendChild(makeRecycleBtn(item));
+        positionPopover(); return;
+      }
+      if (def.bType === 'dock') {
+        const rv = state.rovers.find(r => r.dockUid === item.uid);
+        titleEl.textContent = def.name;
+        subEl.textContent = `Rover Charge: ${rv ? `${rv.charge}/${rv.maxCharge}` : '-'} · Speed ${def.speed}× · Merge 2 Docks for +1 onboard charge, or keep separate Docks for multiple Rovers!`;
+        if (state.rovers.length > 1) actEl.appendChild(makeRecycleBtn(item));
+        positionPopover(); return;
+      }
+      titleEl.textContent = def.name;
+      subEl.textContent = def.fixed ? 'Orbital Landing Pod — your home base.' : (def.maxTier ? 'Max tier!' : `Drag onto another ${def.name} to merge 2→1.`);
+      if (!def.fixed) actEl.appendChild(makeRecycleBtn(item));
+      positionPopover(); return;
+    }
+
+    // 3. Bare Terrain / Fixed Stations / Obstacles / Finite Wrecks / Upgrade Landmarks
+    const info = TERRAIN[tile.terrain];
+    popEl.classList.remove('hidden');
+    titleEl.textContent = info.label;
+
+    if (tile.stationData) {
+      const st = tile.stationData;
+      if (st.kind === 'colony') {
+        subEl.textContent = state.colonyLanded
+          ? 'The Colony Ship has landed! Your permanent settlement thrives.'
+          : `Drag required Modules here to call the Colony Ship:\n• Thermal Reactor II+: ${st.need.warmth?'✓':'Needed'} · Atmo Condenser II+: ${st.need.atmo?'✓':'Needed'} · Flora Planter: ${st.need.flora?'✓':'Needed'}`;
+      } else {
+        const reqDef = CHAINS[st.kind === 'warmth' ? 'ember' : 'atmo'].tiers[st.level + 1];
+        subEl.textContent = `Station Lv.${st.level} (${st.fed}/${st.neededPerLv} to next tier). Drag ${reqDef.name} (or higher) here → Rover installs in 1.5s → instant +${reqDef.boost} ${st.kind}!`;
+      }
+    } else if (info.obstacle) {
+      subEl.textContent = `Local obstacle · Rover installs charge (1.5s) then clears in ${info.dur}s → drops ${POD_NAMES[info.pod]}.`;
+      if (!tile.activeTimer) actEl.appendChild(mkBtn('Clear Obstacle (1 Rover Charge)', 'primary', () => startClearObstacle(tile)));
+    } else if (info.wreck) {
+      subEl.textContent = `Finite Buried Wreck (${tile.wreckRuns} salvage run${tile.wreckRuns===1?'':'s'} left) → drops ${DEFS[info.wreck.crateId].name} (Rover Chips & parts). Clears when depleted!`;
+      if (!tile.activeTimer) actEl.appendChild(mkBtn(`Salvage Wreck (${info.wreck.dur}s)`, 'primary', () => startSalvageWreck(tile)));
+    } else if (info.upgradeLm) {
+      const lm = info.upgradeLm;
+      subEl.textContent = tile.lmDone ? `ONLINE ✓ — ${lm.desc}` : `One-Time Microchip Upgrade: ${lm.desc}`;
+      if (!tile.lmDone && !tile.activeTimer) actEl.appendChild(mkBtn(`Scan Microchip (${lm.dur}s)`, 'primary', () => startScanLandmark(tile)));
+    } else if (info.isLiving) {
+      subEl.textContent = `Living Ecosystem · Slow hand-gather (7s, 1 shard) with Rover staying on site, or drag a Bio-Dome ON it for 2+ auto-harvests!`;
+      if (!tile.activeTimer && !hasPendingTaskAt(tile.q, tile.r)) actEl.appendChild(mkBtn(`${info.harvestLabel} (7s)`, 'primary', () => startHandHarvest(tile)));
+    } else if (info.fallbackPod) {
+      subEl.textContent = `Natural Anchor · Slow hand-mine (7s, 1 shard) with Rover staying on site, or drag an Extractor ON it for 2+ auto-harvests!`;
+      if (!tile.activeTimer && !hasPendingTaskAt(tile.q, tile.r)) actEl.appendChild(mkBtn(`${info.fallbackLabel} (7s)`, 'primary', () => startHandHarvest(tile)));
+    } else {
+      subEl.textContent = info.hint || `Hex (${tile.q}, ${tile.r})`;
+    }
+    positionPopover();
+  }
+
+  function startExtractorAssist(item, tile) {
+    if (!item || !item.installed || !isExtractorValidOnTile(item, tile) || tile.overlayPod) return;
+    if (hasPendingTaskAt(tile.q, tile.r, ['assist_extractor'])) { showToast('Rover already assisting!', 'warn'); return; }
+    const rv = assignRoverTask({ type: 'assist_extractor', extUid: item.uid, q: tile.q, r: tile.r, dur: 1 });
+    if (!rv) return;
+    state.selectedHex = null;
+    showToast(`Rover ${rv.queue.length ? 'queued' : 'dispatched'} to boost ${DEFS[item.defId].name} (4× speed)!`, 'good');
+    updateHUD();
+  }
+
+  function startClearObstacle(tile) {
+    if (!TERRAIN[tile.terrain].obstacle || tile.activeTimer || hasPendingTaskAt(tile.q, tile.r)) return;
+    const rv = assignRoverTask({ type: 'install_obstacle', q: tile.q, r: tile.r, dur: 1.5 });
+    if (!rv) return;
+    state.selectedHex = null;
+    updateHUD();
+  }
+  function startHandHarvest(tile) {
+    const info = TERRAIN[tile.terrain];
+    if ((!info.fallbackPod && !info.isLiving) || tile.activeTimer || tile.overlayPod || hasPendingTaskAt(tile.q, tile.r)) return;
+    const rv = assignRoverTask({ type: 'hand_harvest', q: tile.q, r: tile.r, dur: 7 });
+    if (!rv) return;
+    state.selectedHex = null;
+    updateHUD();
+  }
+  function startSalvageWreck(tile) {
+    const info = TERRAIN[tile.terrain];
+    if (!info.wreck || tile.activeTimer || tile.overlayPod || hasPendingTaskAt(tile.q, tile.r)) return;
+    const rv = assignRoverTask({ type: 'salvage_wreck', q: tile.q, r: tile.r, dur: info.wreck.dur });
+    if (!rv) return;
+    state.selectedHex = null;
+    updateHUD();
+  }
+  function startScanLandmark(tile) {
+    const info = TERRAIN[tile.terrain];
+    if (!info.upgradeLm || tile.lmDone || tile.activeTimer || hasPendingTaskAt(tile.q, tile.r)) return;
+    const rv = assignRoverTask({ type: 'scan_landmark', q: tile.q, r: tile.r, dur: info.upgradeLm.dur });
+    if (!rv) return;
+    state.selectedHex = null;
+    updateHUD();
+  }
+
+  function makeSlotChip(defId, onClick) {
+    const def = DEFS[defId];
+    const el = document.createElement('div');
+    el.className = 'slot-chip';
+    el.innerHTML = `<span class="slot-dot" style="background:${def.color}"></span>${def.short}`;
+    el.onclick = onClick; return el;
+  }
+  function mkBtn(text, cls, onClick) {
+    const b = document.createElement('button');
+    if (cls) b.className = cls; b.textContent = text; b.onclick = onClick; return b;
+  }
+  function makeRecycleBtn(item) {
+    return mkBtn('Scrap Item', 'danger', () => {
+      if (DEFS[item.defId].bType === 'dock') {
+        const rv = state.rovers.find(r => r.dockUid === item.uid);
+        if (rv && rv.state !== 'idle' && rv.state !== 'recharging') { showToast('Wait for Rover to finish first', 'warn'); return; }
+        if (state.rovers.length <= 1) { showToast('Cannot scrap your last Rover Dock!', 'warn'); return; }
+        state.rovers = state.rovers.filter(r => r.dockUid !== item.uid);
+      }
+      state.items.delete(item.uid);
+      state.selectedHex = null;
+      showToast(`Scrapped ${DEFS[item.defId].name}`, 'warn');
+      updateHUD();
+    });
+  }
+
+  function startPickFrom(info) {
+    state.pickedFrom = info; state.selectedHex = null; popEl.classList.add('hidden');
+    document.getElementById('pickName').textContent = DEFS[info.defId].name;
+    document.getElementById('pickBanner').classList.remove('hidden');
+    canvas.classList.add('picking');
+  }
+  function cancelPick() {
+    state.pickedFrom = null;
+    document.getElementById('pickBanner').classList.add('hidden');
+    canvas.classList.remove('picking');
+  }
+  function consumePickedSource() {
+    const p = state.pickedFrom;
+    if (!p) return;
+    if (p.sourceType === 'pod') { const pod = state.items.get(p.uid); if (pod) { pod.contents.splice(p.idx, 1); if (pod.contents.length === 0) state.items.delete(pod.uid); } }
+    else if (p.sourceType === 'overlay') { const t = getTile(p.q, p.r); if (t && t.overlayPod) { t.overlayPod.contents.splice(p.idx, 1); if (t.overlayPod.contents.length === 0) t.overlayPod = null; } }
+    cancelPick();
+  }
+
+  function unpackOverlayPod(tile) {
+    if (!tile || !tile.overlayPod || tile.overlayPod.kind !== 'pod') return;
+    const op = tile.overlayPod;
+    const res = unpackListSafely(op.contents, tile.q, tile.r);
+    op.contents = res.remaining;
+    if (op.contents.length === 0) { tile.overlayPod = null; state.selectedHex = null; }
+    else showToast(`Board full — ${op.contents.length} kept safely in Pod.`, 'warn');
+    updateHUD();
+  }
+  function unpackBoardPod(item) {
+    if (!item || DEFS[item.defId].kind !== 'pod') return;
+    const list = [...item.contents], pq = item.q, pr = item.r, pname = item.podName;
+    state.items.delete(item.uid);
+    const res = unpackListSafely(list, pq, pr);
+    if (res.remaining.length > 0) {
+      const spot = findFreeBuildableHex(pq, pr) || [pq, pr];
+      spawnPodItem(spot[0], spot[1], pname, res.remaining);
+      showToast(`Board full — ${res.remaining.length} kept in Pod.`, 'warn');
+    } else state.selectedHex = null;
+    updateHUD();
+  }
+
+  // =========================================================================
+  // 13. INPUT HANDLING (Click-Toggle, Fast Double-Click, Drag Off Wreck)
+  // =========================================================================
+  let lastClickKey = null, lastClickTime = 0;
+
+  function handleHexClick(q, r) {
+    const tile = getTile(q, r);
+    if (!tile || !isZoneOpen(tile.zone)) { state.selectedHex = null; renderPopover(); return; }
+
+    const k = hexKey(q, r), now = performance.now();
+    const isDouble = (lastClickKey === k && (now - lastClickTime) <= 350);
+
+    if (isDouble) {
+      if (tile.overlayPod && tile.overlayPod.kind === 'pod') { lastClickKey = null; unpackOverlayPod(tile); return; }
+      const item = getItemAt(q, r);
+      if (item && DEFS[item.defId].kind === 'pod') { lastClickKey = null; unpackBoardPod(item); return; }
+      if (item && DEFS[item.defId].kind === 'extractor' && isExtractorValidOnTile(item, tile)) {
+        if (!item.installed) {
+          if (!hasPendingTaskAt(tile.q, tile.r, ['install_extractor'])) {
+            lastClickKey = null; dispatchExtractorInstall(item, tile); state.selectedHex = null; updateHUD(); return;
+          }
+        } else if (!tile.overlayPod) {
+          lastClickKey = null; startExtractorAssist(item, tile); return;
+        }
+      }
+      if (!item && !tile.overlayPod) {
+        const info = TERRAIN[tile.terrain];
+        if (info.obstacle) { lastClickKey = null; startClearObstacle(tile); return; }
+        if (info.wreck) { lastClickKey = null; startSalvageWreck(tile); return; }
+        if (info.upgradeLm && !tile.lmDone) { lastClickKey = null; startScanLandmark(tile); return; }
+        if (info.isLiving || info.fallbackPod) { lastClickKey = null; startHandHarvest(tile); return; }
+      }
+    }
+
+    lastClickKey = k; lastClickTime = now;
+    if (state.selectedHex && state.selectedHex.q === q && state.selectedHex.r === r) state.selectedHex = null;
+    else state.selectedHex = { q, r };
+    renderPopover();
+  }
+
+  function getHexAtScreen(sx, sy) { const w = screenToWorld(sx, sy); return worldToAxial(w.x, w.y, state.hexSize); }
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+  canvas.addEventListener('pointerdown', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+    const h = getHexAtScreen(sx, sy);
+
+    if (e.button === 2) {
+      if (state.pickedFrom) { cancelPick(); return; }
+      drag = { mode: 'pan', startX: sx, startY: sy, camStartX: state.camX, camStartY: state.camY, moved: true };
+      canvas.classList.add('dragging'); return;
+    }
+    if (e.button === 1) {
+      drag = { mode: 'pan', startX: sx, startY: sy, camStartX: state.camX, camStartY: state.camY, moved: true };
+      canvas.classList.add('dragging'); return;
+    }
+    if (state.pickedFrom) { handlePlacePickedOnHex(h); return; }
+
+    const tile = getTile(h.q, h.r);
+    if (!tile || !isZoneOpen(tile.zone)) {
+      state.selectedHex = null; renderPopover();
+      drag = { mode: 'pan', startX: sx, startY: sy, camStartX: state.camX, camStartY: state.camY, moved: true };
+      return;
+    }
+    if (tile.overlayPod) {
+      if (tile.overlayPod.kind === 'crate') {
+        drag = { mode: 'overlay_crate', origQ: h.q, origR: h.r, defId: tile.overlayPod.defId, startX: sx, startY: sy, curX: sx, curY: sy, moved: false };
+      } else {
+        handleHexClick(h.q, h.r);
+      }
+      return;
+    }
+    const item = getItemAt(h.q, h.r);
+    if (item && !DEFS[item.defId].fixed) {
+      drag = { mode: 'item', itemUid: item.uid, startX: sx, startY: sy, curX: sx, curY: sy, origQ: item.q, origR: item.r, moved: false };
+      return;
+    }
+    drag = { mode: 'pan_or_click', startX: sx, startY: sy, camStartX: state.camX, camStartY: state.camY, hex: h, moved: false };
+  });
+
+  window.addEventListener('pointermove', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+    hoverHex = getHexAtScreen(sx, sy);
+    if (!drag) return;
+    if (Math.hypot(sx - drag.startX, sy - drag.startY) > 6) drag.moved = true;
+    if (drag.mode === 'pan' || (drag.mode === 'pan_or_click' && drag.moved)) {
+      state.camX = drag.camStartX - (sx - drag.startX) / state.zoom;
+      state.camY = drag.camStartY - (sy - drag.startY) / state.zoom;
+      canvas.classList.add('dragging');
+    } else if (drag.mode === 'item' || drag.mode === 'overlay_crate') {
+      drag.curX = sx; drag.curY = sy;
+      if (drag.moved) { canvas.classList.add('dragging'); state.selectedHex = null; popEl.classList.add('hidden'); }
+    }
+  });
+
+  window.addEventListener('pointerup', (e) => {
+    if (!drag) return;
+    const rect = canvas.getBoundingClientRect();
+    const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+    const h = getHexAtScreen(sx, sy);
+
+    if (drag.mode === 'pan_or_click' && !drag.moved) { handleHexClick(drag.hex.q, drag.hex.r); }
+    else if (drag.mode === 'overlay_crate') {
+      if (!drag.moved) handleHexClick(drag.origQ, drag.origR);
+      else handleDropOverlayCrate(drag.origQ, drag.origR, drag.defId, h);
+    } else if (drag.mode === 'item') {
+      const item = state.items.get(drag.itemUid);
+      if (item) {
+        if (!drag.moved) handleHexClick(item.q, item.r);
+        else handleDropItemOnHex(item, h);
+      }
+    }
+    drag = null; canvas.classList.remove('dragging');
+  });
+
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    state.zoom = Math.max(0.5, Math.min(2.2, state.zoom * (e.deltaY < 0 ? 1.12 : 0.89)));
+  }, { passive: false });
+
+  window.addEventListener('keydown', (e) => {
+    state.keys[e.code] = true;
+    if (e.code === 'Escape') { cancelPick(); state.selectedHex = null; renderPopover(); }
+  });
+  window.addEventListener('keyup', (e) => { state.keys[e.code] = false; });
+
+  function handlePlacePickedOnHex(h) {
+    const p = state.pickedFrom, tile = getTile(h.q, h.r);
+    if (!tile || !isZoneOpen(tile.zone)) { cancelPick(); return; }
+    const def = DEFS[p.defId], targetItem = getItemAt(h.q, h.r);
+
+    if (targetItem && canMergeDefs(targetItem.defId, p.defId)) {
+      performMergeOnTarget(targetItem, p.defId, () => { consumePickedSource(); return true; });
+      return;
+    }
+    if (!targetItem && canItemSitOnTile(p.defId, tile)) {
+      const spawned = spawnItem(p.defId, h.q, h.r);
+      if (def.bType === 'dock') addRoverForDock(spawned);
+      if (def.kind === 'extractor' && isExtractorValidOnTile(spawned, tile)) dispatchExtractorInstall(spawned, tile);
+      consumePickedSource(); updateHUD(); return;
+    }
+    showToast('Pick a free open hex (or matching item to merge)', 'warn');
+  }
+
+  function handleDropOverlayCrate(origQ, origR, defId, h) {
+    const origTile = getTile(origQ, origR), tile = getTile(h.q, h.r);
+    if (!origTile || !origTile.overlayPod || !tile || !isZoneOpen(tile.zone) || (h.q === origQ && h.r === origR)) return;
+    const targetItem = getItemAt(h.q, h.r);
+    if (targetItem && canMergeDefs(targetItem.defId, defId)) {
+      performMergeOnTarget(targetItem, defId, () => { origTile.overlayPod = null; return true; });
+      return;
+    }
+    if (!targetItem && canItemSitOnTile(defId, tile)) {
+      spawnItem(defId, h.q, h.r); origTile.overlayPod = null; updateHUD(); return;
+    }
+    showToast('Drop Crate on a free hex or matching Crate', 'warn');
+  }
+
+  function dispatchExtractorInstall(item, tile) {
+    item.installed = false;
+    const rv = assignRoverTask({ type: 'install_extractor', extUid: item.uid, q: tile.q, r: tile.r, dur: 1.5 });
+    if (!rv) return;
+    showToast(`Rover ${rv.queue.length ? 'queued' : 'heading over'} to install ${DEFS[item.defId].name} (1.5s)!`, 'good');
+  }
+
+  function handleDropItemOnHex(item, h) {
+    const tile = getTile(h.q, h.r);
+    if (!tile || !isZoneOpen(tile.zone) || (h.q === item.q && h.r === item.r)) return;
+    const def = DEFS[item.defId], targetItem = getItemAt(h.q, h.r);
+
+    // 1. 2->1 Merge
+    if (targetItem && targetItem.uid !== item.uid && canMergeDefs(targetItem.defId, item.defId)) {
+      if (def.bType === 'dock') {
+        const rv = state.rovers.find(r => r.dockUid === item.uid);
+        if (rv && rv.state !== 'idle' && rv.state !== 'recharging') { showToast('Wait for Rover to finish first', 'warn'); return; }
+      }
+      performMergeOnTarget(targetItem, item.defId, () => {
+        if (def.bType === 'dock') state.rovers = state.rovers.filter(r => r.dockUid !== item.uid);
+        state.items.delete(item.uid);
+        return true;
+      });
+      return;
+    }
+
+    // 2. Feed Terraforming Station or Colony Beacon!
+    if (tile.stationData && (def.kind === 'module' || (tile.stationData.kind === 'colony' && def.kind === 'bio'))) {
+      tryFeedStation(item, tile);
+      return;
+    }
+
+    // 3. Direct-drop Spore Planter onto Water / Algae
+    if (def.kind === 'bio' && def.bioType === 'spore' && TERRAIN[tile.terrain].isWater && !targetItem) {
+      startBioPlant(item, tile, 'direct');
+      return;
+    }
+
+    // 4. Move onto empty valid hex (triggers fast 1.5s Rover install if Extractor placed onto matching node!)
+    if (!targetItem && canItemSitOnTile(item.defId, tile)) {
+      item.q = h.q; item.r = h.r;
+      item.cycleT = 0;
+      if (def.kind === 'extractor') {
+        if (isExtractorValidOnTile(item, tile)) dispatchExtractorInstall(item, tile);
+        else item.installed = false;
+      }
+      updateHUD(); return;
+    }
+
+    // 5. Swap cleanly with another movable item
+    if (targetItem && targetItem.uid !== item.uid && !DEFS[targetItem.defId].fixed) {
+      const origTile = getTile(item.q, item.r);
+      if (canItemSitOnTile(item.defId, tile) && canItemSitOnTile(targetItem.defId, origTile)) {
+        const oq = item.q, or = item.r;
+        item.q = targetItem.q; item.r = targetItem.r;
+        targetItem.q = oq; targetItem.r = or;
+        updateHUD();
+      }
+    }
+  }
+
+  // =========================================================================
+  // 14. HUD, OBJECTIVES & SANDBOX TEST BUTTONS
+  // =========================================================================
+  function updateHUD() {
+    document.getElementById('stageTag').textContent = getStageLabel();
+    document.getElementById('warmVal').textContent = `${state.warmth}/75`;
+    document.getElementById('atmoVal').textContent = `${state.atmo}/75`;
+    document.getElementById('vitVal').textContent  = `${state.vitality}/50`;
+    document.getElementById('warmBar').style.width = `${Math.min(100, (state.warmth / 75) * 100)}%`;
+    document.getElementById('atmoBar').style.width = `${Math.min(100, (state.atmo / 75) * 100)}%`;
+    document.getElementById('vitBar').style.width  = `${Math.min(100, (state.vitality / 50) * 100)}%`;
+
+    document.getElementById('roverHud').textContent =
+      state.rovers.map((rv, i) => `🤖${state.rovers.length>1?(i+1):''} ${rv.charge}/${rv.maxCharge}⚡`).join(' · ');
+
+    const pw = document.getElementById('perksWrap');
+    pw.innerHTML = '';
+    if (state.perks.fastCharge)  pw.innerHTML += `<span class="perk-badge">2× Charge</span>`;
+    if (state.perks.fastExtract) pw.innerHTML += `<span class="perk-badge">+50% Extract</span>`;
+    if (state.perks.fastRover)   pw.innerHTML += `<span class="perk-badge">+50% Rover</span>`;
+
+    renderObjectives();
+    renderPopover();
+  }
+
+  function renderObjectives() {
+    const list = document.getElementById('objList');
+    const objs = [
+      { text: 'Reach 15 Warmth → Thaw Frozen Basin & Unlock Algae', done: state.warmth >= 15 },
+      { text: 'Reach 15 Atmo → Clear Dust Flats & Unlock Mushrooms', done: state.atmo >= 15 },
+      { text: 'Scan a Microchip Relay Landmark for a permanent perk', done: state.perks.fastCharge || state.perks.fastExtract || state.perks.fastRover },
+      { text: 'Reach 45 Warmth & 45 Atmo → Unlock Meadows & Oases', done: state.warmth >= 45 && state.atmo >= 45 },
+      { text: 'Reach 75W / 75A / 50V & Power the Colony Beacon 🚀', done: state.colonyLanded }
+    ];
+    // Show first 3 incomplete + any recently completed for a crisp list
+    const pending = objs.filter(o => !o.done).slice(0, 3);
+    const done = objs.filter(o => o.done).slice(-1);
+    list.innerHTML = [...done, ...pending].map(o => `<div class="obj-item ${o.done?'done':''}">${o.done?'✓ ':'○ '}${o.text}</div>`).join('');
+  }
+
+  function showToast(msg, cls = '') {
+    const wrap = document.getElementById('toasts');
+    const div = document.createElement('div');
+    div.className = 'toast ' + cls; div.textContent = msg;
+    wrap.appendChild(div);
+    setTimeout(() => div.remove(), 3400);
+  }
+
+  document.getElementById('btnCenter').onclick = () => { state.camX = 0; state.camY = 0; state.zoom = 1.0; };
+  document.getElementById('btnToggleTest').onclick = () => document.getElementById('testPanel').classList.toggle('hidden');
+  document.getElementById('btnToggleObj').onclick = () => document.getElementById('objPanel').classList.toggle('hidden');
+  document.getElementById('btnHideObj').onclick = () => document.getElementById('objPanel').classList.add('hidden');
+  document.getElementById('popClose').onclick = () => { state.selectedHex = null; renderPopover(); };
+  document.getElementById('btnKeepPlaying').onclick = () => document.getElementById('victoryModal').classList.add('hidden');
+  document.getElementById('btnVictoryReset').onclick = () => initWorld();
+
+  document.getElementById('btnAddWarm').onclick = () => addPlanetaryStat('warmth', 15);
+  document.getElementById('btnAddAtmo').onclick = () => addPlanetaryStat('atmo', 15);
+  document.getElementById('btnAddVit').onclick  = () => addPlanetaryStat('vitality', 20);
+  document.getElementById('btnSpawnMod').onclick = () => { unpackListSafely(['ember_3','ember_4','atmo_3','atmo_4'], 0, 0); updateHUD(); };
+  document.getElementById('btnSpawnBio').onclick = () => { unpackListSafely(['spore_3','spore_4','seed_3','seed_4'], 0, 0); updateHUD(); };
+  document.getElementById('btnSpawnExt').onclick = () => { unpackListSafely(['drill_3','sifter_3','tap_3','dome_3','dock_3'], 0, 0); updateHUD(); };
+  document.getElementById('btnTriggerEvent').onclick = () => { state.eventTimer = 0.05; };
+  document.getElementById('btnReset').onclick = () => initWorld();
+
+  // =========================================================================
+  // 15. MAIN LOOP
+  // =========================================================================
+  initWorld();
+  let lastT = performance.now(), hudT = 0;
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastT) / 1000);
+    lastT = now;
+    stepSim(dt);
+    hudT += dt;
+    if (hudT >= 0.2) {
+      hudT = 0;
+      document.getElementById('roverHud').textContent =
+        state.rovers.map((rv, i) => `🤖${state.rovers.length>1?(i+1):''} ${rv.charge}/${rv.maxCharge}⚡`).join(' · ');
+    }
+    render();
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

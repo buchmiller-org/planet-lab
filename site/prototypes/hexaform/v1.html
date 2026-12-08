@@ -1,0 +1,2119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>HEXAFORM — Prototype v1 (Greybox)</title>
+<style>
+  :root {
+    --bg: #1b2028;
+    --panel: rgba(24, 30, 38, 0.94);
+    --panel-border: #3d4859;
+    --text: #e7edf5;
+    --muted: #9aa7b8;
+    --accent: #4ecdc4;
+    --warn: #f4a261;
+    --danger: #e76f51;
+    --good: #6cc551;
+  }
+  * { box-sizing: border-box; user-select: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    overflow: hidden; background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    font-size: 13px;
+  }
+  canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+  canvas.dragging { cursor: grabbing; }
+  canvas.placing { cursor: crosshair; }
+
+  /* HUD Chrome */
+  .hud-top {
+    position: fixed; top: 10px; left: 10px; right: 10px;
+    display: flex; align-items: flex-start; justify-content: space-between;
+    gap: 10px; pointer-events: none; z-index: 10;
+  }
+  .hud-group {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    pointer-events: auto;
+  }
+  .pill {
+    background: var(--panel); border: 1px solid var(--panel-border);
+    border-radius: 8px; padding: 6px 10px; display: flex; align-items: center; gap: 8px;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.35);
+  }
+  .title-badge { font-weight: 800; letter-spacing: 0.08em; color: #b7f0ad; }
+  .battery-wrap { display: flex; flex-direction: column; gap: 3px; min-width: 175px; }
+  .battery-row { display: flex; justify-content: space-between; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .battery-bar {
+    height: 8px; border-radius: 4px; background: #10151c; overflow: hidden;
+    border: 1px solid #303a47;
+  }
+  .battery-fill {
+    height: 100%; background: linear-gradient(90deg, #f4a261, #ffd166);
+    width: 50%; transition: width 0.08s linear;
+  }
+  .rate-text { color: #ffd166; font-size: 11px; font-weight: 600; }
+
+  button {
+    background: #2b3544; color: var(--text); border: 1px solid #48566b;
+    border-radius: 6px; padding: 5px 9px; font-size: 12px; font-weight: 600;
+    cursor: pointer; transition: background 0.12s, border-color 0.12s;
+  }
+  button:hover:not(:disabled) { background: #38465a; border-color: #6b7f9c; }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+  button.primary { background: #2d6a4f; border-color: #52b788; color: #eafff2; }
+  button.primary:hover:not(:disabled) { background: #388161; }
+  button.warn { background: #6b4226; border-color: #f4a261; }
+
+  /* Right Placement Tray & Test Panel */
+  .side-right {
+    position: fixed; top: 68px; right: 10px; width: 220px;
+    display: flex; flex-direction: column; gap: 8px; z-index: 10;
+    pointer-events: none;
+  }
+  .panel {
+    background: var(--panel); border: 1px solid var(--panel-border);
+    border-radius: 8px; padding: 8px 10px; pointer-events: auto;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.35);
+  }
+  .panel h4 {
+    margin: 0 0 6px 0; font-size: 11px; text-transform: uppercase;
+    letter-spacing: 0.06em; color: var(--muted);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .tray-list { display: flex; flex-direction: column; gap: 5px; }
+  .tray-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    background: #202834; border: 1px solid #3c4859; border-radius: 6px;
+    padding: 5px 7px; cursor: pointer;
+  }
+  .tray-item.active { border-color: #6cc551; background: #22352a; }
+  .tray-item small { color: var(--muted); display: block; font-size: 11px; }
+
+  /* Bottom Inspector & Controls */
+  .hud-bottom {
+    position: fixed; bottom: 10px; left: 10px; right: 200px;
+    display: flex; align-items: flex-end; gap: 10px;
+    pointer-events: none; z-index: 10;
+  }
+  .inspector {
+    pointer-events: auto; background: var(--panel); border: 1px solid var(--panel-border);
+    border-radius: 8px; padding: 8px 12px; min-width: 280px; max-width: 560px;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.35);
+  }
+  .inspector-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    margin-bottom: 4px;
+  }
+  .inspector-title { font-weight: 700; font-size: 14px; }
+  .inspector-sub { color: var(--muted); font-size: 12px; margin-bottom: 6px; }
+  .inspector-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+  .dock-slots { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+  .dock-slot {
+    padding: 4px 8px; border-radius: 5px; font-size: 11px; font-weight: 600;
+    border: 1px dashed #4a576a; color: var(--muted); background: #171d26;
+  }
+  .dock-slot.filled {
+    border-style: solid; border-color: #f4a261; color: #fff3d6; background: #3b2d1f;
+    cursor: pointer;
+  }
+  .dock-slot.filled:hover { background: #523d28; }
+
+  .toast-wrap {
+    position: fixed; top: 64px; left: 50%; transform: translateX(-50%);
+    display: flex; flex-direction: column; align-items: center; gap: 5px;
+    pointer-events: none; z-index: 20;
+  }
+  .toast {
+    background: rgba(18, 24, 32, 0.94); border: 1px solid #52647d;
+    padding: 6px 12px; border-radius: 20px; font-size: 12px; font-weight: 600;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.45);
+  }
+  .toast.good { border-color: #6cc551; color: #c7f9b8; }
+  .toast.warn { border-color: #f4a261; color: #ffe0b5; }
+
+  .controls-hint {
+    position: fixed; bottom: 10px; left: 10px; font-size: 11px; color: var(--muted);
+    background: rgba(20,25,33,0.82); padding: 4px 8px; border-radius: 6px;
+    border: 1px solid #303a48; pointer-events: none; z-index: 5;
+  }
+  .exp-row {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 6px; margin-bottom: 6px; font-size: 11px;
+  }
+  select {
+    background: #1d2430; color: var(--text); border: 1px solid #48566b;
+    border-radius: 4px; padding: 2px 5px; font-size: 11px;
+  }
+  .hidden { display: none !important; }
+  .legend-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<!-- Top HUD -->
+<div class="hud-top">
+  <div class="hud-group">
+    <div class="pill">
+      <span class="title-badge">HEXAFORM</span>
+      <span style="color:var(--muted);font-size:11px;">Proto v1</span>
+    </div>
+    <div class="pill">
+      <div class="battery-wrap">
+        <div class="battery-row">
+          <span>⚡ <span id="batVal">20.0</span> / <span id="batMax">20</span></span>
+          <span class="rate-text">+<span id="batRate">1.5</span>/s</span>
+        </div>
+        <div class="battery-bar"><div id="batFill" class="battery-fill"></div></div>
+      </div>
+    </div>
+    <div class="pill" style="font-variant-numeric:tabular-nums;">
+      <span>🌿 Lush: <b id="lushCount">0</b></span>
+      <span style="color:var(--muted);">|</span>
+      <span>Cleared: <b id="clearedCount">0</b></span>
+      <span style="color:var(--muted);">|</span>
+      <span id="ambianceLabel" style="color:#a8dadc;">Dry Frontier</span>
+    </div>
+  </div>
+  <div class="hud-group">
+    <button id="btnCenter">Center Base</button>
+    <button id="btnToggleTest">Experiments & Test Tools</button>
+    <button id="btnHelp">?</button>
+  </div>
+</div>
+
+<!-- Right Panel: Placement Tray + Experiments -->
+<div class="side-right">
+  <div id="trayPanel" class="panel hidden">
+    <h4>Placement Tray <span style="color:#a8dadc;">[R] Rotate</span></h4>
+    <div id="trayList" class="tray-list"></div>
+  </div>
+
+  <div id="testPanel" class="panel hidden">
+    <h4>Prototype Experiments</h4>
+    <div class="exp-row">
+      <span>7-Hex Flower:</span>
+      <select id="selFlower">
+        <option value="skip">7 → 1× (T+2 Skip)</option>
+        <option value="triple">7 → 3× (T+1)</option>
+        <option value="off">Off (3→1 / 5→2 only)</option>
+      </select>
+    </div>
+    <div class="exp-row">
+      <span>Local Pod Pickup:</span>
+      <select id="selPickupCost">
+        <option value="0">0 ⚡ (Free)</option>
+        <option value="1">-1 ⚡</option>
+      </select>
+    </div>
+    <h4 style="margin-top:8px;">Sandbox Helpers</h4>
+    <div style="display:flex;flex-wrap:wrap;gap:5px;">
+      <button id="btnRefill">+25 ⚡</button>
+      <button id="btnSpawnTools">Spawn Tool Pack</button>
+      <button id="btnSpawnSpecial">Spawn Solar/Dock Parts</button>
+      <button id="btnSpawnFlower">Spawn 7× Ore</button>
+      <button id="btnUnlockAll">Unlock T3 Scans</button>
+      <button id="btnReset" class="warn">Reset Map</button>
+    </div>
+  </div>
+
+  <div id="helpPanel" class="panel hidden" style="font-size:11.5px;line-height:1.45;color:#cfd9e6;">
+    <h4>How To Play (Proto v1)</h4>
+    <div><b>• Drag 1-hex items</b> onto a matching item to merge (<b>3→1</b>, <b>5→2</b>, or <b>7-hex flower</b>).</div>
+    <div><b>• Drag Terra-Tools</b> (H1, C1, P1, CM1, PL1) onto valid frontier/soil hexes to spend ⚡ and transform them.</div>
+    <div><b>• Click Mountains, Wrecks, or Pods</b> to send your Rover. Clear Pods in your Rover Dock before launching again.</div>
+    <div><b>• Click Drills / Dredgers / Domes</b> to run them (spends ⚡ → drops Pod for Rover).</div>
+    <div><b>• Click a Multi-Hex Building</b> to see how many exist and <b>Merge 3→1</b> into the Placement Tray (press <b>R</b> to rotate).</div>
+    <div><b>• Pan:</b> Right-drag, Middle-drag, or WASD. <b>Zoom:</b> Scroll.</div>
+  </div>
+</div>
+
+<!-- Bottom Inspector -->
+<div class="hud-bottom">
+  <div id="inspector" class="inspector hidden">
+    <div class="inspector-head">
+      <div id="inspTitle" class="inspector-title"></div>
+      <button id="inspClose" style="padding:2px 6px;">✕</button>
+    </div>
+    <div id="inspSub" class="inspector-sub"></div>
+    <div id="inspActions" class="inspector-actions"></div>
+    <div id="inspDock" class="dock-slots hidden"></div>
+  </div>
+</div>
+
+<div id="controlsHint" class="controls-hint">
+  Left-Drag: Move / Merge / Deploy · Click: Select / Run / Dispatch Rover · Right-Drag or WASD: Pan · Scroll: Zoom · R: Rotate
+</div>
+
+<div id="toasts" class="toast-wrap"></div>
+
+<script>
+(() => {
+  // =========================================================================
+  // 1. AXIAL HEX MATH (Pointy-Top) — Decoupled from Visual Projection
+  // =========================================================================
+  const SQRT3 = Math.sqrt(3);
+  const HEX_DIRS = [
+    [1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]
+  ];
+  const hexKey = (q, r) => `${q},${r}`;
+  const parseKey = (k) => k.split(',').map(Number);
+
+  function hexDist(q1, r1, q2, r2) {
+    return (Math.abs(q1 - q2) + Math.abs(q1 + r1 - q2 - r2) + Math.abs(r1 - r2)) / 2;
+  }
+
+  function rotateOffset(dq, dr, steps) {
+    let q = dq, r = dr;
+    const s = ((steps % 6) + 6) % 6;
+    for (let i = 0; i < s; i++) {
+      const nq = -r;
+      const nr = q + r;
+      q = nq; r = nr;
+    }
+    return [q, r];
+  }
+
+  function axialToWorld(q, r, size) {
+    return {
+      x: size * SQRT3 * (q + r / 2),
+      y: size * 1.5 * r
+    };
+  }
+
+  function worldToAxial(wx, wy, size) {
+    const qf = (SQRT3 / 3 * wx - 1 / 3 * wy) / size;
+    const rf = (2 / 3 * wy) / size;
+    return cubeRound(qf, rf);
+  }
+
+  function cubeRound(qf, rf) {
+    const sf = -qf - rf;
+    let q = Math.round(qf), r = Math.round(rf), s = Math.round(sf);
+    const dq = Math.abs(q - qf), dr = Math.abs(r - rf), ds = Math.abs(s - sf);
+    if (dq > dr && dq > ds) q = -r - s;
+    else if (dr > ds) r = -q - s;
+    return { q, r };
+  }
+
+  // =========================================================================
+  // 2. DATA DEFINITIONS (Pure Single-Chain Merging + Battery + Polyhexes)
+  // =========================================================================
+  const TERRAIN = {
+    // Hostile Frontier Biomes (Tier 1..3)
+    ice1:     { label: 'Light Frost',    short: 'ICE 1', fill: '#d6eef8', stroke: '#8ec0d6', hostile: true,  biome: 'glacier', tier: 1, cleared: false },
+    ice2:     { label: 'Packed Snow',    short: 'ICE 2', fill: '#a9dcf0', stroke: '#5d9db8', hostile: true,  biome: 'glacier', tier: 2, cleared: false },
+    ice3:     { label: 'Deep Glacier',   short: 'ICE 3', fill: '#75bedd', stroke: '#367594', hostile: true,  biome: 'glacier', tier: 3, cleared: false },
+
+    basalt1:  { label: 'Loose Basalt',   short: 'BAS 1', fill: '#575f6b', stroke: '#383e47', hostile: true,  biome: 'basalt',  tier: 1, cleared: false },
+    basalt2:  { label: 'Heavy Basalt',   short: 'BAS 2', fill: '#404752', stroke: '#262b33', hostile: true,  biome: 'basalt',  tier: 2, cleared: false },
+    basalt3:  { label: 'Obsidian Ridge', short: 'BAS 3', fill: '#2a2f38', stroke: '#16191f', hostile: true,  biome: 'basalt',  tier: 3, cleared: false },
+
+    salt1:    { label: 'Surface Salt',   short: 'SLT 1', fill: '#ebd09a', stroke: '#bfa065', hostile: true,  biome: 'salt',    tier: 1, cleared: false },
+    salt2:    { label: 'Alkali Crust',   short: 'SLT 2', fill: '#d9b26a', stroke: '#a37e3c', hostile: true,  biome: 'salt',    tier: 2, cleared: false },
+    salt3:    { label: 'Toxic Saltpan',  short: 'SLT 3', fill: '#c29244', stroke: '#875f21', hostile: true,  biome: 'salt',    tier: 3, cleared: false },
+
+    // Restored Soil Ladder
+    stone:    { label: 'Cleared Stone',  short: '',      fill: '#9aa3ad', stroke: '#737c87', hostile: false, cleared: true, buildable: true },
+    sand:     { label: 'Clean Sand',     short: '',      fill: '#d8be89', stroke: '#b09561', hostile: false, cleared: true, buildable: true },
+    dirt:     { label: 'Fertile Dirt',   short: '',      fill: '#825d42', stroke: '#5c3f2b', hostile: false, cleared: true, buildable: true },
+    lush:     { label: 'Lush Grass',     short: '',      fill: '#56a858', stroke: '#397c3b', hostile: false, cleared: true, buildable: true, isLush: true },
+    forest:   { label: 'Ancient Forest', short: '',      fill: '#388547', stroke: '#235c2e', hostile: false, cleared: true, buildable: true, isLush: true },
+
+    // Permanent Natural Obstacles & Anchors
+    water:    { label: 'Water Basin',    short: 'WATER', fill: '#47b4d1', stroke: '#29839e', hostile: false, cleared: true, buildable: false, isWater: true },
+    mountain: { label: 'Mountain',       short: 'MTN',   fill: '#6e6560', stroke: '#453e3a', hostile: false, cleared: true, buildable: false, isMountain: true },
+    chasm:    { label: 'Deep Chasm',     short: 'CHASM', fill: '#181c22', stroke: '#2c3340', hostile: false, cleared: false, buildable: false },
+    wreck_pod:{ label: 'Crashed Drop Pod', short: 'WRECK I', fill: '#6c7a89', stroke: '#f4a261', hostile: false, cleared: true, buildable: false, landmark: { name: 'Crashed Drop Pod', cost: 8, dur: 12, crateTier: 1, bonus: 'seed' } },
+    wreck_fr: { label: 'Crashed Freighter', short: 'WRECK II', fill: '#5b6775', stroke: '#e76f51', hostile: false, cleared: true, buildable: false, landmark: { name: 'Crashed Freighter', cost: 16, dur: 24, crateTier: 2, bonus: 'dock' } },
+  };
+
+  // Polyhex Shapes
+  const SHAPES = {
+    single:    [[0, 0]],
+    bar2:      [[0, 0], [1, 0]],
+    boomerang: [[0, 0], [1, 0], [1, -1]],
+    tri3:      [[0, 0], [1, 0], [0, 1]],
+  };
+
+  // Pure Single-Chain Definitions
+  // kind: 'shard' | 'tool' | 'building' | 'crate'
+  const CHAINS = {
+    // 5 Common Chains -> Consumable Terra-Tools
+    thermal: {
+      color: '#f26a36',
+      tiers: [
+        { id: 'thermal_1', name: 'Frost Crystal', short: 'CRYST', kind: 'shard', shape: 'single' },
+        { id: 'thermal_2', name: 'Heater I',      short: 'HEAT I', kind: 'tool', toolType: 'heater', toolLv: 1, cost: 4, dur: 4, charges: 1, shape: 'single' },
+        { id: 'thermal_3', name: 'Heater II',     short: 'HEAT II', kind: 'tool', toolType: 'heater', toolLv: 2, cost: 8, dur: 5, charges: 3, shape: 'single' },
+        { id: 'thermal_4', name: 'Heater III',    short: 'HEAT III', kind: 'tool', toolType: 'heater', toolLv: 3, cost: 15, dur: 6, charges: 3, needsScan: 'glacier', shape: 'single' },
+      ]
+    },
+    metal: {
+      color: '#a8b5c4',
+      tiers: [
+        { id: 'metal_1', name: 'Iron Ore',    short: 'ORE',   kind: 'shard', shape: 'single' },
+        { id: 'metal_2', name: 'Crusher I',   short: 'CRSH I', kind: 'tool', toolType: 'crusher', toolLv: 1, cost: 4, dur: 4, charges: 1, shape: 'single' },
+        { id: 'metal_3', name: 'Crusher II',  short: 'CRSH II', kind: 'tool', toolType: 'crusher', toolLv: 2, cost: 8, dur: 5, charges: 3, shape: 'single' },
+        { id: 'metal_4', name: 'Crusher III', short: 'CRSH III', kind: 'tool', toolType: 'crusher', toolLv: 3, cost: 15, dur: 6, charges: 3, needsScan: 'basalt', shape: 'single' },
+      ]
+    },
+    silica: {
+      color: '#5ec8e5',
+      tiers: [
+        { id: 'silica_1', name: 'Quartz Dust',  short: 'QRTZ',  kind: 'shard', shape: 'single' },
+        { id: 'silica_2', name: 'Purifier I',   short: 'PURI I', kind: 'tool', toolType: 'purifier', toolLv: 1, cost: 4, dur: 4, charges: 1, shape: 'single' },
+        { id: 'silica_3', name: 'Purifier II',  short: 'PURI II', kind: 'tool', toolType: 'purifier', toolLv: 2, cost: 8, dur: 5, charges: 3, shape: 'single' },
+        { id: 'silica_4', name: 'Purifier III', short: 'PURI III', kind: 'tool', toolType: 'purifier', toolLv: 3, cost: 15, dur: 6, charges: 3, needsScan: 'salt', shape: 'single' },
+      ]
+    },
+    spore: {
+      color: '#b08968',
+      tiers: [
+        { id: 'spore_1', name: 'Bio Spore',    short: 'SPORE', kind: 'shard', shape: 'single' },
+        { id: 'spore_2', name: 'Composter I',  short: 'COMP I', kind: 'tool', toolType: 'composter', toolLv: 1, cost: 4, dur: 4, charges: 1, shape: 'single' },
+        { id: 'spore_3', name: 'Composter II', short: 'COMP II', kind: 'tool', toolType: 'composter', toolLv: 2, cost: 7, dur: 5, charges: 3, shape: 'single' },
+        { id: 'spore_4', name: 'Composter III',short: 'COMP III', kind: 'tool', toolType: 'composter', toolLv: 3, cost: 12, dur: 5, charges: 6, shape: 'single' },
+      ]
+    },
+    seed: {
+      color: '#6cc551',
+      tiers: [
+        { id: 'seed_1', name: 'Wild Seed',   short: 'SEED',   kind: 'shard', shape: 'single' },
+        { id: 'seed_2', name: 'Planter I',   short: 'PLNT I', kind: 'tool', toolType: 'planter', toolLv: 1, cost: 4, dur: 4, charges: 1, shape: 'single' },
+        { id: 'seed_3', name: 'Planter II',  short: 'PLNT II', kind: 'tool', toolType: 'planter', toolLv: 2, cost: 7, dur: 5, charges: 3, shape: 'single' },
+        { id: 'seed_4', name: 'Planter III', short: 'PLNT III', kind: 'tool', toolType: 'planter', toolLv: 3, cost: 12, dur: 5, charges: 6, shape: 'single' },
+      ]
+    },
+
+    // 4 Special Rare Chains -> Permanent Miniaturizing Infrastructure
+    solar: {
+      color: '#ffd166',
+      special: true,
+      tiers: [
+        { id: 'solar_1', name: 'Solar Shard',       short: 'SOL-P',  kind: 'shard', shape: 'single' },
+        { id: 'solar_2', name: 'Scrap Solar Array', short: 'SOL I',  kind: 'building', bType: 'power', shape: 'boomerang', maxBat: 18, rate: 1.6 },
+        { id: 'solar_3', name: 'Solar Wing',        short: 'SOL II', kind: 'building', bType: 'power', shape: 'bar2',      maxBat: 45, rate: 4.2 },
+        { id: 'solar_4', name: 'Solar Core',        short: 'SOL III',kind: 'building', bType: 'power', shape: 'single',    maxBat: 110, rate: 10.0 },
+      ]
+    },
+    drill: {
+      color: '#e9c46a',
+      special: true,
+      tiers: [
+        { id: 'drill_1', name: 'Drill Servo',     short: 'SRV-P',  kind: 'shard', shape: 'single' },
+        { id: 'drill_2', name: 'Scrap Ore Drill', short: 'DRL I',  kind: 'building', bType: 'extractor', near: 'mountain', podType: 'metal_pod', cost: 4, dur: 6, shape: 'tri3' },
+        { id: 'drill_3', name: 'Bore Drill',      short: 'DRL II', kind: 'building', bType: 'extractor', near: 'mountain', podType: 'metal_pod_rich', cost: 6, dur: 5, shape: 'bar2' },
+        { id: 'drill_4', name: 'Plasma Extractor',short: 'DRL III',kind: 'building', bType: 'extractor', near: 'mountain', podType: 'metal_pod_rich', cost: 8, dur: 4, shape: 'single' },
+      ]
+    },
+    dredger: {
+      color: '#38bdf8',
+      special: true,
+      tiers: [
+        { id: 'dredger_1', name: 'Hydro Part',    short: 'HYD-P',  kind: 'shard', shape: 'single' },
+        { id: 'dredger_2', name: 'Dredge Barge',  short: 'DRG I',  kind: 'building', bType: 'extractor', near: 'water', podType: 'silica_pod', cost: 4, dur: 6, shape: 'bar2' },
+        { id: 'dredger_3', name: 'Hydro Sifter',  short: 'DRG II', kind: 'building', bType: 'extractor', near: 'water', podType: 'silica_pod_rich', cost: 7, dur: 4, shape: 'single' },
+      ]
+    },
+    dome: {
+      color: '#7bf1a8',
+      special: true,
+      tiers: [
+        { id: 'dome_1', name: 'Dome Glass',       short: 'DOM-P',  kind: 'shard', shape: 'single' },
+        { id: 'dome_2', name: 'Scrap Greenhouse', short: 'DOM I',  kind: 'building', bType: 'extractor', onSoil: ['dirt','lush','forest'], isLushAnchor: true, podType: 'bio_pod', cost: 5, dur: 7, shape: 'tri3' },
+        { id: 'dome_3', name: 'Glass Bio-Dome',   short: 'DOM II', kind: 'building', bType: 'extractor', onSoil: ['dirt','lush','forest'], isLushAnchor: true, podType: 'bio_pod_rich', cost: 7, dur: 5, shape: 'bar2' },
+        { id: 'dome_4', name: 'Arcology Pod',     short: 'DOM III',kind: 'building', bType: 'extractor', onSoil: ['dirt','lush','forest'], isLushAnchor: true, podType: 'bio_pod_rich', cost: 9, dur: 4, shape: 'single' },
+      ]
+    },
+    dock: {
+      color: '#f78c6b',
+      special: true,
+      tiers: [
+        { id: 'dock_1', name: 'Rover Chip',    short: 'RVR-P',  kind: 'shard', shape: 'single' },
+        { id: 'dock_2', name: 'T1 Rover Dock', short: 'DOCK I', kind: 'building', bType: 'dock', slots: 1, speed: 1.0, shape: 'bar2' },
+        { id: 'dock_3', name: 'T2 Multi-Dock', short: 'DOCK II',kind: 'building', bType: 'dock', slots: 3, speed: 1.35, shape: 'bar2' },
+        { id: 'dock_4', name: 'T3 Fleet Dock', short: 'DOCK III',kind:'building', bType: 'dock', slots: 5, speed: 1.75, shape: 'single' },
+      ]
+    },
+
+    // Mergeable Rare Crates (3 tiers)
+    rare_crate: {
+      color: '#c77dff',
+      special: true,
+      tiers: [
+        { id: 'rare_crate_1', name: 'Salvage Crate I',    short: 'CRATE I',  kind: 'crate', mergeable: true, shape: 'single' },
+        { id: 'rare_crate_2', name: 'Reinforced Vault II',short: 'VAULT II', kind: 'crate', mergeable: true, shape: 'single' },
+        { id: 'rare_crate_3', name: 'Ancient Reliquary',  short: 'RELIC III',kind: 'crate', mergeable: true, shape: 'single' },
+      ]
+    }
+  };
+
+  // Lookup by def id
+  const DEFS = {};
+  for (const [chainKey, chain] of Object.entries(CHAINS)) {
+    chain.tiers.forEach((t, idx) => {
+      DEFS[t.id] = { ...t, chain: chainKey, tierIdx: idx, color: chain.color, special: !!chain.special, maxTier: idx === chain.tiers.length - 1 };
+    });
+  }
+  // Starter permanent Landing Pod (non-mergeable)
+  DEFS['landing_pod'] = {
+    id: 'landing_pod', name: 'Landing Pod', short: 'BASE', kind: 'building', bType: 'base',
+    shape: 'single', color: '#e2e8f0', maxBat: 20, rate: 1.5, fixed: true
+  };
+  // Plain Non-Mergeable Resource Pods
+  const POD_DEFS = {
+    glacier_pod:     { name: 'Glacier Pod',    short: 'ICE POD', color: '#8ecae6' },
+    metal_pod:       { name: 'Metal Pod',      short: 'ORE POD', color: '#adb5bd' },
+    metal_pod_rich:  { name: 'Rich Metal Pod', short: 'ORE+ POD',color: '#ced4da' },
+    silica_pod:      { name: 'Silica Pod',     short: 'SLT POD', color: '#90e0ef' },
+    silica_pod_rich: { name: 'Rich Silica Pod',short: 'SLT+ POD',color: '#caf0f8' },
+    bio_pod:         { name: 'Bio Pod',        short: 'BIO POD', color: '#95d5b2' },
+    bio_pod_rich:    { name: 'Rich Bio Pod',   short: 'BIO+ POD',color: '#b7e4c7' },
+    starter_pod:     { name: 'Starter Pod',    short: 'SUPPLY',  color: '#ffd166' },
+  };
+  for (const [pid, p] of Object.entries(POD_DEFS)) {
+    DEFS[pid] = { id: pid, ...p, kind: 'pod', mergeable: false, shape: 'single' };
+  }
+
+  // =========================================================================
+  // 3. GAME STATE
+  // =========================================================================
+  let nextUid = 1;
+  const state = {
+    tiles: new Map(),       // key -> { q, r, terrain, isSpring, buriedPod, activeWork }
+    items: new Map(),       // uid -> { uid, defId, q, r, rot, charges, dockPods?, working?, readyPod? }
+    rovers: [],             // { id, dockUid, x, y, state:'idle'|'going'|'working'|'returning', queue:[], task:null, workT:0 }
+    tray: [],               // { uid, defId } waiting to be placed
+    scansUnlocked: { glacier: false, basalt: false, salt: false },
+    battery: 20,
+    maxBattery: 20,
+    batteryRate: 1.5,
+    selectedUid: null,
+    selectedTileKey: null,
+    placingTrayIdx: null,
+    placingRot: 0,
+    movingBuildingUid: null,
+    // Experiments
+    flowerMode: 'skip',     // 'skip' | 'triple' | 'off'
+    pickupCost: 0,
+    // Camera
+    camX: 0, camY: 0, zoom: 1.0, hexSize: 38,
+    keys: {},
+    lastLushMilestone: 0
+  };
+
+  // Helper: map of occupied hexes -> item uid
+  function buildOccupancy() {
+    const occ = new Map();
+    for (const item of state.items.values()) {
+      if (item.uid === state.movingBuildingUid) continue;
+      for (const [hq, hr] of getItemHexes(item)) {
+        occ.set(hexKey(hq, hr), item.uid);
+      }
+    }
+    return occ;
+  }
+
+  function getShapeOffsets(defId, rot = 0) {
+    const def = DEFS[defId];
+    const base = SHAPES[def.shape || 'single'];
+    return base.map(([dq, dr]) => rotateOffset(dq, dr, rot));
+  }
+
+  function getItemHexes(item, overrideQ, overrideR, overrideRot) {
+    const q = overrideQ !== undefined ? overrideQ : item.q;
+    const r = overrideR !== undefined ? overrideR : item.r;
+    const rot = overrideRot !== undefined ? overrideRot : (item.rot || 0);
+    return getShapeOffsets(item.defId, rot).map(([dq, dr]) => [q + dq, r + dr]);
+  }
+
+  function getTile(q, r) { return state.tiles.get(hexKey(q, r)); }
+  function getNeighbors(q, r) {
+    return HEX_DIRS.map(([dq, dr]) => getTile(q + dq, r + dr)).filter(Boolean);
+  }
+
+  // =========================================================================
+  // 4. MAP GENERATION (Large Multi-Biome Hex Frontier, Radius 9)
+  // =========================================================================
+  function initWorld() {
+    state.tiles.clear();
+    state.items.clear();
+    state.rovers = [];
+    state.tray = [];
+    state.scansUnlocked = { glacier: false, basalt: false, salt: false };
+    state.selectedUid = null;
+    state.selectedTileKey = null;
+    state.placingTrayIdx = null;
+    state.movingBuildingUid = null;
+    state.camX = 0; state.camY = 0; state.zoom = 1.0;
+    state.lastLushMilestone = 0;
+    nextUid = 1;
+
+    const RADIUS = 9;
+    for (let q = -RADIUS; q <= RADIUS; q++) {
+      const r1 = Math.max(-RADIUS, -q - RADIUS);
+      const r2 = Math.min(RADIUS, -q + RADIUS);
+      for (let r = r1; r <= r2; r++) {
+        const d = hexDist(0, 0, q, r);
+        const angle = Math.atan2(1.5 * r, SQRT3 * (q + r / 2)); // -PI to PI
+        let terrain = 'stone';
+        let isSpring = false;
+        let buriedPod = false;
+
+        if (d <= 2) {
+          terrain = 'stone';
+        } else {
+          // 3 sweeping frontier biome sectors
+          const tier = d <= 4 ? 1 : (d <= 6 ? 2 : 3);
+          if (angle < -0.35 || angle > 2.4) {
+            terrain = 'ice' + tier;
+          } else if (angle >= -0.35 && angle < 0.95) {
+            terrain = 'basalt' + tier;
+          } else {
+            terrain = 'salt' + tier;
+          }
+          // Subtle buried rare pods in outer glaciers/salt
+          const h = Math.abs(Math.sin(q * 19.1 + r * 43.7) * 997) % 1;
+          if (d >= 4 && h > 0.89 && terrain.startsWith('ice')) buriedPod = true;
+        }
+
+        state.tiles.set(hexKey(q, r), { q, r, terrain, isSpring, buriedPod, activeWork: null });
+      }
+    }
+
+    // Hand-tuned starter landmarks & permanent natural features
+    const setT = (q, r, t, extra = {}) => {
+      const tile = getTile(q, r);
+      if (tile) Object.assign(tile, { terrain: t, ...extra });
+    };
+
+    // Frozen Spring right next to starter zone -> melts into Water!
+    setT(-2, -1, 'ice1', { isSpring: true });
+    setT(-3, -1, 'ice1', { isSpring: true });
+    setT(-3, 0, 'ice1', { isSpring: true });
+
+    // Starter Mountain outcrops (immediate Metal anchor)
+    setT(2, -1, 'mountain');
+    setT(3, -2, 'mountain');
+    setT(5, 1, 'mountain');
+    setT(-1, 5, 'mountain');
+
+    // Permanent Southern River / Lake & Chasm obstacles for layout variety
+    setT(-2, 4, 'water');
+    setT(-1, 4, 'water');
+    setT(0, 4, 'water');
+    setT(4, 3, 'chasm');
+    setT(5, 2, 'chasm');
+    setT(-5, -1, 'chasm');
+
+    // Crashed Landmarks for Rover Expeditions
+    setT(4, -3, 'wreck_pod');
+    setT(6, -5, 'wreck_fr');
+    setT(-5, -3, 'wreck_fr');
+
+    // Starter Permanent Buildings
+    spawnItem('landing_pod', 0, 0, 0);
+    const starterDock = spawnItem('dock_2', 1, 0, 0); // T1 Rover Dock (2-hex: (1,0) & (2,0))
+    starterDock.dockPods = [];
+    addRoverForDock(starterDock);
+
+    // Starter loose items on Stone hexes so player can merge & melt immediately!
+    spawnItem('thermal_1', -1, 0);
+    spawnItem('thermal_1', -1, -1);
+    spawnItem('thermal_1', 0, -1);
+    spawnItem('metal_1', 0, 1);
+    spawnItem('metal_1', -1, 1);
+    spawnItem('metal_1', -1, 2);
+    spawnItem('starter_pod', 0, 2);
+    spawnItem('solar_1', 1, -1);
+    spawnItem('solar_1', 1, -2);
+
+    recalcPower();
+    state.battery = state.maxBattery;
+    updateHUD();
+    showToast('Welcome to HEXAFORM! Merge 3 Frost Crystals → Heater I & melt the Frozen Spring!', 'good');
+  }
+
+  function spawnItem(defId, q, r, rot = 0) {
+    const def = DEFS[defId];
+    const item = {
+      uid: nextUid++,
+      defId, q, r, rot,
+      charges: def.charges || 1,
+      dockPods: def.bType === 'dock' ? [] : undefined,
+      working: null, // { t, dur }
+      readyPod: null
+    };
+    state.items.set(item.uid, item);
+    return item;
+  }
+
+  function addRoverForDock(dockItem) {
+    const pos = axialToWorld(dockItem.q, dockItem.r, state.hexSize);
+    state.rovers.push({
+      id: nextUid++,
+      dockUid: dockItem.uid,
+      x: pos.x, y: pos.y,
+      state: 'idle',
+      queue: [],
+      task: null,
+      workT: 0
+    });
+  }
+
+  function recalcPower() {
+    let maxBat = 0, rate = 0;
+    for (const item of state.items.values()) {
+      const def = DEFS[item.defId];
+      if (def.maxBat) maxBat += def.maxBat;
+      if (def.rate) rate += def.rate;
+    }
+    state.maxBattery = maxBat;
+    state.batteryRate = rate;
+    if (state.battery > state.maxBattery) state.battery = state.maxBattery;
+  }
+
+  function spendBattery(amount) {
+    if (state.battery + 0.001 < amount) {
+      showToast(`Need ${amount} ⚡ (have ${Math.floor(state.battery)} ⚡)`, 'warn');
+      return false;
+    }
+    state.battery = Math.max(0, state.battery - amount);
+    return true;
+  }
+
+  // =========================================================================
+  // 5. PURE ON-BOARD MERGE LOGIC (3->1, 5->2, + 7-Hex Flower Experiment)
+  // =========================================================================
+  function getConnectedSameItems(startUid) {
+    const start = state.items.get(startUid);
+    if (!start) return [];
+    const def = DEFS[start.defId];
+    if (!def.chain || def.maxTier || def.shape !== 'single') return [start];
+
+    const byKey = new Map();
+    for (const it of state.items.values()) {
+      if (it.defId === start.defId && it.charges === (def.charges || 1)) {
+        byKey.set(hexKey(it.q, it.r), it);
+      }
+    }
+    const visited = new Set([hexKey(start.q, start.r)]);
+    const queue = [start];
+    const cluster = [];
+    while (queue.length) {
+      const cur = queue.shift();
+      cluster.push(cur);
+      for (const [dq, dr] of HEX_DIRS) {
+        const nk = hexKey(cur.q + dq, cur.r + dr);
+        if (!visited.has(nk) && byKey.has(nk)) {
+          visited.add(nk);
+          queue.push(byKey.get(nk));
+        }
+      }
+    }
+    return cluster;
+  }
+
+  function findSevenHexFlower(cluster) {
+    if (cluster.length < 7) return null;
+    const byKey = new Map(cluster.map(it => [hexKey(it.q, it.r), it]));
+    for (const center of cluster) {
+      const ring = [];
+      let full = true;
+      for (const [dq, dr] of HEX_DIRS) {
+        const nb = byKey.get(hexKey(center.q + dq, center.r + dr));
+        if (!nb) { full = false; break; }
+        ring.push(nb);
+      }
+      if (full) return { center, members: [center, ...ring] };
+    }
+    return null;
+  }
+
+  function tryMergeAt(targetItem, draggedItem) {
+    const def = DEFS[targetItem.defId];
+    if (!def.chain || def.maxTier || def.shape !== 'single') return false;
+    if (draggedItem.defId !== targetItem.defId) return false;
+    // Prevent merging partially used tools
+    if (draggedItem.charges !== (def.charges || 1) || targetItem.charges !== (def.charges || 1)) {
+      showToast('Cannot merge partially used tools', 'warn');
+      return false;
+    }
+
+    // Temporarily place draggedItem next to target or include it in cluster
+    const cluster = getConnectedSameItems(targetItem.uid);
+    if (!cluster.some(i => i.uid === draggedItem.uid)) {
+      cluster.push(draggedItem);
+    }
+
+    if (cluster.length < 3) {
+      showToast(`Need 3 matching ${def.name}s touching to merge (have ${cluster.length})`, 'warn');
+      return false;
+    }
+
+    const chain = CHAINS[def.chain];
+    const nextDef = chain.tiers[def.tierIdx + 1];
+    const next2Def = chain.tiers[def.tierIdx + 2];
+
+    // Check First-Contact scan lock on next tier
+    if (nextDef.needsScan && !state.scansUnlocked[nextDef.needsScan]) {
+      showToast(`Scan a Tier-3 ${nextDef.needsScan} hex with your Rover first to unlock ${nextDef.name}!`, 'warn');
+      return false;
+    }
+
+    let consume = [];
+    let outputs = [];
+    let label = '';
+
+    // 7-Hex Flower Experiment!
+    const flower = state.flowerMode !== 'off' ? findSevenHexFlower(cluster) : null;
+    if (flower) {
+      consume = flower.members;
+      if (state.flowerMode === 'skip' && next2Def && (!next2Def.needsScan || state.scansUnlocked[next2Def.needsScan])) {
+        outputs = [next2Def.id];
+        label = `HEXA-FLOWER! 7 → ${next2Def.name} (2-Tier Skip!)`;
+      } else {
+        outputs = [nextDef.id, nextDef.id, nextDef.id];
+        label = `HEXA-FLOWER! 7 → 3× ${nextDef.name}!`;
+      }
+    } else if (cluster.length >= 5) {
+      // Prioritize dragged + target + 3 closest
+      consume = pickClusterSubset(cluster, targetItem, draggedItem, 5);
+      outputs = [nextDef.id, nextDef.id];
+      label = `5-MERGE BONUS! → 2× ${nextDef.name}`;
+    } else {
+      consume = pickClusterSubset(cluster, targetItem, draggedItem, 3);
+      outputs = [nextDef.id];
+      label = `Merged 3 → ${nextDef.name}`;
+    }
+
+    const anchorQ = targetItem.q, anchorR = targetItem.r;
+    const freedHexes = consume.map(it => [it.q, it.r]);
+    for (const it of consume) state.items.delete(it.uid);
+
+    // Place output(s): if output is multi-hex building -> send to Placement Tray cleanly!
+    const outDef = DEFS[outputs[0]];
+    if (outDef.shape !== 'single') {
+      for (const oid of outputs) {
+        state.tray.push({ uid: nextUid++, defId: oid });
+      }
+      showToast(`${label} (Added to Placement Tray!)`, 'good');
+      selectTrayIndex(state.tray.length - 1);
+    } else {
+      for (let i = 0; i < outputs.length; i++) {
+        const spot = i === 0 ? [anchorQ, anchorR] : findFreeClearedHex(anchorQ, anchorR, freedHexes);
+        if (spot) {
+          const spawned = spawnItem(outputs[i], spot[0], spot[1], 0);
+          if (DEFS[outputs[i]].bType === 'dock') addRoverForDock(spawned);
+        } else {
+          state.tray.push({ uid: nextUid++, defId: outputs[i] });
+        }
+      }
+      showToast(label, 'good');
+    }
+
+    recalcPower();
+    updateHUD();
+    return true;
+  }
+
+  function pickClusterSubset(cluster, target, dragged, count) {
+    const rest = cluster.filter(i => i.uid !== target.uid && i.uid !== dragged.uid);
+    rest.sort((a, b) => hexDist(a.q, a.r, target.q, target.r) - hexDist(b.q, b.r, target.q, target.r));
+    return [target, dragged, ...rest.slice(0, count - 2)];
+  }
+
+  function findFreeClearedHex(nearQ, nearR, preferred = []) {
+    const occ = buildOccupancy();
+    for (const [pq, pr] of preferred) {
+      const t = getTile(pq, pr);
+      if (t && TERRAIN[t.terrain].buildable && !t.activeWork && !occ.has(hexKey(pq, pr))) return [pq, pr];
+    }
+    let best = null, bestD = Infinity;
+    for (const tile of state.tiles.values()) {
+      if (!TERRAIN[tile.terrain].buildable || tile.activeWork) continue;
+      if (occ.has(hexKey(tile.q, tile.r))) continue;
+      const d = hexDist(nearQ, nearR, tile.q, tile.r);
+      if (d < bestD) { bestD = d; best = [tile.q, tile.r]; }
+    }
+    return best;
+  }
+
+  // Space-free Multi-Hex Building Upgrade (pull 3 or 5 from anywhere into Placement Tray)
+  function upgradeBuildingsFromMap(defId, count) {
+    const def = DEFS[defId];
+    if (!def || !def.chain || def.maxTier) return;
+    const matches = [...state.items.values()].filter(it => it.defId === defId && !it.working && !it.readyPod && !(it.dockPods && it.dockPods.length > 0));
+    if (matches.length < count) {
+      showToast(`Need ${count} idle/empty ${def.name}s to merge (found ${matches.length})`, 'warn');
+      return;
+    }
+    const nextDef = CHAINS[def.chain].tiers[def.tierIdx + 1];
+    const toRemove = matches.slice(0, count);
+    for (const b of toRemove) {
+      if (def.bType === 'dock') {
+        state.rovers = state.rovers.filter(rv => rv.dockUid !== b.uid);
+      }
+      state.items.delete(b.uid);
+    }
+    const outCount = count === 5 ? 2 : 1;
+    for (let i = 0; i < outCount; i++) {
+      state.tray.push({ uid: nextUid++, defId: nextDef.id });
+    }
+    state.selectedUid = null;
+    recalcPower();
+    updateHUD();
+    selectTrayIndex(state.tray.length - 1);
+    showToast(`Upgraded ${count}× ${def.name} → ${outCount}× ${nextDef.name}! Place from Tray [R to rotate]`, 'good');
+  }
+
+  // =========================================================================
+  // 6. TERRAFORMING DEPLOYMENT & ADJACENCY VALIDATION
+  // =========================================================================
+  function isAdjacentToCleared(q, r) {
+    return getNeighbors(q, r).some(nb => TERRAIN[nb.terrain].cleared);
+  }
+
+  function isAdjacentToLushSource(q, r) {
+    const nbs = getNeighbors(q, r);
+    if (nbs.some(nb => TERRAIN[nb.terrain].isWater || TERRAIN[nb.terrain].isLush)) return true;
+    // Also check adjacent Bio-Dome hexes
+    const occ = buildOccupancy();
+    for (const nb of nbs) {
+      const uid = occ.get(hexKey(nb.q, nb.r));
+      if (uid && DEFS[state.items.get(uid).defId].isLushAnchor) return true;
+    }
+    return false;
+  }
+
+  function checkToolOnTile(toolItem, tile) {
+    const def = DEFS[toolItem.defId];
+    if (def.kind !== 'tool' || !tile || tile.activeWork) return { ok: false };
+    const occ = buildOccupancy();
+    if (occ.has(hexKey(tile.q, tile.r)) && occ.get(hexKey(tile.q, tile.r)) !== toolItem.uid) {
+      return { ok: false, reason: 'Tile occupied' };
+    }
+    const tInfo = TERRAIN[tile.terrain];
+    const lv = def.toolLv;
+
+    // Frontier hostile clearing rules
+    if (def.toolType === 'heater' && tInfo.biome === 'glacier') {
+      if (!isAdjacentToCleared(tile.q, tile.r)) return { ok: false, reason: 'Must touch a cleared hex' };
+      if (tInfo.tier > lv) return { ok: false, reason: `Needs Heater ${roman(tInfo.tier)}` };
+      const nextT = tile.isSpring ? 'water' : 'stone';
+      const chargeCost = tInfo.tier === lv ? toolItem.charges : 1; // Full consume on matching tier, 1 charge on lower tier
+      return { ok: true, nextTerrain: nextT, podType: 'glacier_pod', chargeCost };
+    }
+
+    if (def.toolType === 'crusher') {
+      if (tInfo.biome === 'basalt') {
+        if (!isAdjacentToCleared(tile.q, tile.r)) return { ok: false, reason: 'Must touch a cleared hex' };
+        if (tInfo.tier > lv) return { ok: false, reason: `Needs Crusher ${roman(tInfo.tier)}` };
+        const chargeCost = tInfo.tier === lv ? toolItem.charges : 1;
+        return { ok: true, nextTerrain: 'stone', podType: 'metal_pod', chargeCost };
+      }
+      if (tile.terrain === 'stone') {
+        return { ok: true, nextTerrain: 'sand', podType: 'metal_pod', chargeCost: 1 };
+      }
+    }
+
+    if (def.toolType === 'purifier' && tInfo.biome === 'salt') {
+      if (!isAdjacentToCleared(tile.q, tile.r)) return { ok: false, reason: 'Must touch a cleared hex' };
+      if (tInfo.tier > lv) return { ok: false, reason: `Needs Purifier ${roman(tInfo.tier)}` };
+      const chargeCost = tInfo.tier === lv ? toolItem.charges : 1;
+      return { ok: true, nextTerrain: 'sand', podType: 'silica_pod', chargeCost };
+    }
+
+    if (def.toolType === 'composter' && tile.terrain === 'sand') {
+      return { ok: true, nextTerrain: 'dirt', podType: 'bio_pod', chargeCost: 1 };
+    }
+
+    if (def.toolType === 'planter') {
+      if (tile.terrain === 'dirt') {
+        if (!isAdjacentToLushSource(tile.q, tile.r)) {
+          return { ok: false, reason: 'Lush must touch Water, Bio-Dome, or Lush' };
+        }
+        return { ok: true, nextTerrain: 'lush', podType: 'bio_pod', chargeCost: 1 };
+      }
+      if (tile.terrain === 'lush' && lv >= 2) {
+        return { ok: true, nextTerrain: 'forest', podType: 'bio_pod_rich', chargeCost: 1 };
+      }
+    }
+
+    return { ok: false };
+  }
+
+  function deployTool(toolItem, tile) {
+    const check = checkToolOnTile(toolItem, tile);
+    if (!check.ok) {
+      if (check.reason) showToast(check.reason, 'warn');
+      return false;
+    }
+    const def = DEFS[toolItem.defId];
+    if (!spendBattery(def.cost)) return false;
+
+    const remCharges = toolItem.charges - check.chargeCost;
+    if (remCharges > 0) {
+      toolItem.charges = remCharges;
+      // Keep remaining tool sitting neatly on its original hex!
+    } else {
+      state.items.delete(toolItem.uid);
+    }
+
+    tile.activeWork = {
+      toolName: def.short,
+      color: def.color,
+      t: 0,
+      dur: def.dur,
+      nextTerrain: check.nextTerrain,
+      podType: check.podType
+    };
+    showToast(`${def.name} activated (-${def.cost} ⚡)`, 'good');
+    updateHUD();
+    return true;
+  }
+
+  // =========================================================================
+  // 7. BUILDING PLACEMENT VALIDATION
+  // =========================================================================
+  function canPlaceBuilding(defId, q, r, rot) {
+    const def = DEFS[defId];
+    const hexes = getShapeOffsets(defId, rot).map(([dq, dr]) => [q + dq, r + dr]);
+    const occ = buildOccupancy();
+    for (const [hq, hr] of hexes) {
+      const t = getTile(hq, hr);
+      if (!t || !TERRAIN[t.terrain].buildable || t.activeWork) return { ok: false, reason: 'Needs cleared buildable hexes' };
+      if (occ.has(hexKey(hq, hr))) return { ok: false, reason: 'Hex occupied' };
+      if (def.onSoil && !def.onSoil.includes(t.terrain)) return { ok: false, reason: 'Must place on Dirt or Lush' };
+    }
+    if (def.near) {
+      let touches = false;
+      for (const [hq, hr] of hexes) {
+        for (const nb of getNeighbors(hq, hr)) {
+          if (def.near === 'mountain' && TERRAIN[nb.terrain].isMountain) touches = true;
+          if (def.near === 'water' && TERRAIN[nb.terrain].isWater) touches = true;
+        }
+      }
+      if (!touches) return { ok: false, reason: `Must touch a ${def.near}` };
+    }
+    return { ok: true, hexes };
+  }
+
+  // =========================================================================
+  // 8. ROVER DISPATCH, QUEUING & CRATE/POD UNPACKING
+  // =========================================================================
+  function findAvailableRoverForJob(extraSlotsNeeded = 1) {
+    let best = null;
+    for (const rv of state.rovers) {
+      const dock = state.items.get(rv.dockUid);
+      if (!dock) continue;
+      const cap = DEFS[dock.defId].slots || 1;
+      const reserved = dock.dockPods.length + rv.queue.length + (rv.task ? 1 : 0);
+      if (reserved + extraSlotsNeeded <= cap) {
+        if (!best || rv.queue.length < best.queue.length) best = rv;
+      }
+    }
+    return best;
+  }
+
+  function dispatchRover(job) {
+    const slotsNeeded = job.noPod ? 0 : 1;
+    const rv = findAvailableRoverForJob(slotsNeeded);
+    if (!rv) {
+      showToast('Rover Dock full! Unpack or drag Pods off your Dock first.', 'warn');
+      return false;
+    }
+    if (job.cost > 0 && !spendBattery(job.cost)) return false;
+    rv.queue.push(job);
+    showToast(`Rover dispatched: ${job.label}${job.cost ? ` (-${job.cost} ⚡)` : ''}`, 'good');
+    updateHUD();
+    return true;
+  }
+
+  function unpackPodOrCrate(defId, originQ, originR) {
+    const drops = rollLoot(defId);
+    let spawned = 0;
+    for (const dropId of drops) {
+      const spot = findFreeClearedHex(originQ, originR);
+      if (spot) {
+        spawnItem(dropId, spot[0], spot[1], 0);
+        spawned++;
+      } else {
+        state.tray.push({ uid: nextUid++, defId: dropId });
+      }
+    }
+    showToast(`Unpacked ${DEFS[defId].name} → ${drops.map(d => DEFS[d].short).join(', ')}`, 'good');
+    updateHUD();
+    return spawned > 0;
+  }
+
+  function rollLoot(defId) {
+    const r = Math.random;
+    switch (defId) {
+      case 'starter_pod': return ['thermal_2', 'solar_1', 'metal_1'];
+      case 'glacier_pod': {
+        const out = ['thermal_1', 'thermal_1'];
+        if (r() < 0.30) out.push(r() < 0.65 ? 'solar_1' : 'dome_1');
+        return out;
+      }
+      case 'metal_pod': {
+        const out = ['metal_1', 'metal_1'];
+        if (r() < 0.40) out.push('metal_1');
+        if (r() < 0.25) out.push('drill_1');
+        return out;
+      }
+      case 'metal_pod_rich': return ['metal_1', 'metal_1', 'metal_2', ...(r() < 0.45 ? ['drill_1'] : [])];
+      case 'silica_pod': {
+        const out = ['silica_1', 'silica_1'];
+        if (r() < 0.35) out.push(r() < 0.65 ? 'solar_1' : 'dredger_1');
+        return out;
+      }
+      case 'silica_pod_rich': return ['silica_1', 'silica_1', 'silica_2', ...(r() < 0.45 ? ['solar_1'] : [])];
+      case 'bio_pod': {
+        const out = ['spore_1', 'seed_1'];
+        if (r() < 0.35) out.push(r() < 0.5 ? 'spore_1' : 'seed_1');
+        if (r() < 0.22) out.push('dome_1');
+        return out;
+      }
+      case 'bio_pod_rich': return ['spore_1', 'seed_1', 'seed_2', ...(r() < 0.35 ? ['dome_1'] : [])];
+      case 'rare_crate_1': {
+        const specials = ['solar_1', 'drill_1', 'dredger_1', 'dome_1', 'dock_1'];
+        const tools = ['thermal_2', 'metal_2', 'silica_2', 'spore_2', 'seed_2'];
+        return [
+          tools[Math.floor(r() * tools.length)],
+          specials[Math.floor(r() * specials.length)],
+          r() < 0.55 ? 'dock_1' : 'seed_1'
+        ];
+      }
+      case 'rare_crate_2': {
+        const specials = ['solar_1', 'drill_1', 'dredger_1', 'dome_1'];
+        const tools = ['thermal_3', 'metal_3', 'silica_3', 'spore_3', 'seed_3'];
+        return [
+          tools[Math.floor(r() * tools.length)],
+          specials[Math.floor(r() * specials.length)],
+          specials[Math.floor(r() * specials.length)],
+          'dock_1'
+        ];
+      }
+      case 'rare_crate_3': return ['thermal_3', 'metal_3', 'solar_2', 'dock_1', 'dome_1'];
+      default: return ['metal_1', 'silica_1'];
+    }
+  }
+
+  // =========================================================================
+  // 9. SIMULATION TICK
+  // =========================================================================
+  function stepSim(dt) {
+    // 1. Battery smooth refill
+    if (state.battery < state.maxBattery) {
+      state.battery = Math.min(state.maxBattery, state.battery + state.batteryRate * dt);
+    }
+
+    // 2. Active tile terraforming countdowns
+    for (const tile of state.tiles.values()) {
+      if (!tile.activeWork) continue;
+      tile.activeWork.t += dt;
+      if (tile.activeWork.t >= tile.activeWork.dur) {
+        const w = tile.activeWork;
+        tile.terrain = w.nextTerrain;
+        tile.activeWork = null;
+        // Spawn resource pod in place if buildable (water pops pod onto nearest cleared hex!)
+        if (TERRAIN[tile.terrain].buildable) {
+          spawnItem(w.podType, tile.q, tile.r, 0);
+        } else {
+          const spot = findFreeClearedHex(tile.q, tile.r);
+          if (spot) spawnItem(w.podType, spot[0], spot[1], 0);
+        }
+        // Reveal buried rare pod if hidden under glacier!
+        if (tile.buriedPod) {
+          tile.buriedPod = false;
+          const spot = findFreeClearedHex(tile.q, tile.r);
+          if (spot) spawnItem('rare_crate_1', spot[0], spot[1], 0);
+          showToast('Uncovered a buried Salvage Crate I!', 'good');
+        }
+        checkLushMilestones();
+        updateHUD();
+      }
+    }
+
+    // 3. Active Extractors
+    for (const item of state.items.values()) {
+      if (!item.working) continue;
+      item.working.t += dt;
+      if (item.working.t >= item.working.dur) {
+        item.readyPod = DEFS[item.defId].podType;
+        item.working = null;
+        showToast(`${DEFS[item.defId].name} finished! Click to send Rover to collect.`, 'good');
+        updateHUD();
+      }
+    }
+
+    // 4. Rovers
+    for (const rv of state.rovers) {
+      const dock = state.items.get(rv.dockUid);
+      if (!dock) continue;
+      const dockDef = DEFS[dock.defId];
+      const home = axialToWorld(dock.q, dock.r, state.hexSize);
+      const spd = 210 * (dockDef.speed || 1.0);
+
+      if (rv.state === 'idle') {
+        if (rv.queue.length > 0) {
+          rv.task = rv.queue.shift();
+          rv.state = 'going';
+          rv.workT = 0;
+        } else {
+          rv.x = home.x; rv.y = home.y;
+        }
+      } else if (rv.state === 'going') {
+        const tgt = axialToWorld(rv.task.q, rv.task.r, state.hexSize);
+        if (moveToward(rv, tgt.x, tgt.y, spd * dt)) {
+          rv.state = 'working';
+          rv.workT = 0;
+        }
+      } else if (rv.state === 'working') {
+        rv.workT += dt;
+        if (rv.workT >= rv.task.dur) {
+          // Execute work effect
+          if (rv.task.type === 'pickup_item') {
+            const podItem = state.items.get(rv.task.itemUid);
+            if (podItem) {
+              rv.task.carryPod = podItem.defId;
+              state.items.delete(podItem.uid);
+            }
+          } else if (rv.task.type === 'pickup_extractor') {
+            const ext = state.items.get(rv.task.extUid);
+            if (ext && ext.readyPod) {
+              rv.task.carryPod = ext.readyPod;
+              ext.readyPod = null;
+            }
+          } else if (rv.task.type === 'mine_mountain') {
+            rv.task.carryPod = 'metal_pod';
+          } else if (rv.task.type === 'expedition') {
+            rv.task.carryPod = rv.task.crateTier === 2 ? 'rare_crate_2' : 'rare_crate_1';
+          } else if (rv.task.type === 'scan') {
+            state.scansUnlocked[rv.task.biome] = true;
+            showToast(`Scan Complete! Unlocked Tier-3 ${rv.task.biome.toUpperCase()} tools!`, 'good');
+          }
+          rv.state = 'returning';
+        }
+      } else if (rv.state === 'returning') {
+        if (moveToward(rv, home.x, home.y, spd * dt)) {
+          if (rv.task.carryPod) {
+            dock.dockPods.push(rv.task.carryPod);
+            showToast(`Rover delivered ${DEFS[rv.task.carryPod].name} to Dock!`, 'good');
+            if (state.selectedUid === dock.uid) renderInspector();
+          }
+          rv.task = null;
+          rv.state = 'idle';
+          updateHUD();
+        }
+      }
+    }
+
+    // Smooth camera WASD pan
+    const panSpd = (380 / state.zoom) * dt;
+    if (state.keys['KeyW'] || state.keys['ArrowUp']) state.camY -= panSpd;
+    if (state.keys['KeyS'] || state.keys['ArrowDown']) state.camY += panSpd;
+    if (state.keys['KeyA'] || state.keys['ArrowLeft']) state.camX -= panSpd;
+    if (state.keys['KeyD'] || state.keys['ArrowRight']) state.camX += panSpd;
+  }
+
+  function moveToward(obj, tx, ty, step) {
+    const dx = tx - obj.x, dy = ty - obj.y;
+    const d = Math.hypot(dx, dy);
+    if (d <= step) { obj.x = tx; obj.y = ty; return true; }
+    obj.x += (dx / d) * step;
+    obj.y += (dy / d) * step;
+    return false;
+  }
+
+  function checkLushMilestones() {
+    const lush = [...state.tiles.values()].filter(t => TERRAIN[t.terrain].isLush).length;
+    if (lush >= 10 && state.lastLushMilestone < 10) {
+      state.lastLushMilestone = 10;
+      showToast('Ambiance Milestone (10 Lush): Gentle Rain Clouds Forming!', 'good');
+    } else if (lush >= 25 && state.lastLushMilestone < 25) {
+      state.lastLushMilestone = 25;
+      showToast('Ambiance Milestone (25 Lush): Butterflies & Clear Skies!', 'good');
+    }
+  }
+
+  // =========================================================================
+  // 10. CANVAS RENDERING (Clean Overhead Prototype Vector Style)
+  // =========================================================================
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+
+  let hoverHex = null;
+  let drag = null; // { mode: 'pan'|'item', startX, startY, curX, curY, moved, itemUid, origQ, origR }
+
+  function screenToWorld(sx, sy) {
+    return {
+      x: (sx - canvas.clientWidth / 2) / state.zoom + state.camX,
+      y: (sy - canvas.clientHeight / 2) / state.zoom + state.camY
+    };
+  }
+
+  function worldToScreen(wx, wy) {
+    return {
+      x: (wx - state.camX) * state.zoom + canvas.clientWidth / 2,
+      y: (wy - state.camY) * state.zoom + canvas.clientHeight / 2
+    };
+  }
+
+  function drawHexPath(cx, cy, size) {
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const ang = (Math.PI / 180) * (60 * i - 30);
+      const x = cx + size * Math.cos(ang);
+      const y = cy + size * Math.sin(ang);
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+  }
+
+  function render() {
+    const dpr = window.devicePixelRatio || 1;
+    const W = canvas.clientWidth, H = canvas.clientHeight;
+    if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = '#161b22';
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.save();
+    ctx.translate(W / 2, H / 2);
+    ctx.scale(state.zoom, state.zoom);
+    ctx.translate(-state.camX, -state.camY);
+
+    const S = state.hexSize;
+
+    // 1. Draw Hex Tiles
+    for (const tile of state.tiles.values()) {
+      const { x, y } = axialToWorld(tile.q, tile.r, S);
+      const info = TERRAIN[tile.terrain];
+      drawHexPath(x, y, S - 0.8);
+      ctx.fillStyle = info.fill;
+      ctx.fill();
+      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = info.stroke;
+      ctx.stroke();
+
+      // Prototype markers on terrain
+      if (tile.isSpring && tile.terrain.startsWith('ice')) {
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.35)';
+        ctx.beginPath(); ctx.arc(x, y, S * 0.45, 0, Math.PI * 2); ctx.fill();
+        drawLabel(x, y + 11, 'SPRING', '#0c4a6e', 8.5);
+      }
+      if (tile.buriedPod && tile.terrain.startsWith('ice')) {
+        ctx.strokeStyle = '#c77dff'; ctx.lineWidth = 1.8;
+        ctx.strokeRect(x - 6, y - 6, 12, 12);
+      }
+      if (info.short) {
+        const col = tile.terrain.startsWith('ice') || tile.terrain.startsWith('salt') ? '#263238' : '#e2e8f0';
+        drawLabel(x, y - (tile.isSpring ? 4 : 0), info.short, col, 9.5);
+      }
+      if (tile.terrain === 'lush' || tile.terrain === 'forest') {
+        ctx.fillStyle = tile.terrain === 'forest' ? '#1b4332' : '#2d6a4f';
+        ctx.beginPath(); ctx.arc(x - 8, y - 6, 4.5, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(x + 9, y + 5, 3.5, 0, Math.PI * 2); ctx.fill();
+      }
+      if (info.landmark) {
+        ctx.strokeStyle = info.stroke; ctx.lineWidth = 2.5;
+        drawHexPath(x, y, S - 4); ctx.stroke();
+      }
+      if (info.isMountain) {
+        ctx.fillStyle = '#4a423d';
+        ctx.beginPath();
+        ctx.moveTo(x - 12, y + 12); ctx.lineTo(x, y - 14); ctx.lineTo(x + 12, y + 12);
+        ctx.closePath(); ctx.fill();
+      }
+
+      // Active Terra-Tool countdown overlay
+      if (tile.activeWork) {
+        const w = tile.activeWork;
+        const pct = Math.min(1, w.t / w.dur);
+        ctx.fillStyle = 'rgba(0,0,0,0.45)';
+        ctx.beginPath(); ctx.arc(x, y, S * 0.62, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = w.color; ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(x, y, S * 0.56, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * pct);
+        ctx.stroke();
+        drawLabel(x, y - 3, w.toolName, '#fff', 9);
+        drawLabel(x, y + 8, `${Math.ceil(w.dur - w.t)}s`, '#ffd166', 9.5);
+      }
+    }
+
+    // 2. Highlight valid targets while dragging a Terra-Tool
+    if (drag && drag.mode === 'item' && drag.moved) {
+      const dragItem = state.items.get(drag.itemUid);
+      if (dragItem && DEFS[dragItem.defId].kind === 'tool') {
+        for (const tile of state.tiles.values()) {
+          if (checkToolOnTile(dragItem, tile).ok) {
+            const { x, y } = axialToWorld(tile.q, tile.r, S);
+            drawHexPath(x, y, S - 3);
+            ctx.strokeStyle = '#6cc551';
+            ctx.lineWidth = 2.5;
+            ctx.stroke();
+          }
+        }
+      }
+    }
+
+    // 3. Draw Placed Items & Multi-Hex Buildings
+    for (const item of state.items.values()) {
+      if (drag && drag.mode === 'item' && drag.moved && drag.itemUid === item.uid) continue;
+      if (state.movingBuildingUid === item.uid) continue;
+      drawItemOnBoard(item, S);
+    }
+
+    // 4. Draw Rovers
+    for (const rv of state.rovers) {
+      if (rv.task && (rv.state === 'going' || rv.state === 'returning')) {
+        const tgt = axialToWorld(rv.task.q, rv.task.r, S);
+        ctx.save();
+        ctx.setLineDash([5, 5]);
+        ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo(rv.x, rv.y); ctx.lineTo(tgt.x, tgt.y); ctx.stroke();
+        ctx.restore();
+      }
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = '#e76f51';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.roundRect(rv.x - 10, rv.y - 8, 20, 16, 5); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = rv.task && rv.task.carryPod ? '#ffd166' : '#38bdf8';
+      ctx.beginPath(); ctx.arc(rv.x + 2, rv.y, 4, 0, Math.PI * 2); ctx.fill();
+      if (rv.state === 'working' && rv.task) {
+        const pct = Math.min(1, rv.workT / rv.task.dur);
+        ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(rv.x, rv.y, 15, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * pct); ctx.stroke();
+      }
+    }
+
+    // 5. Draw Placement Ghost (from Tray or Moving Building)
+    const placingDefId = state.placingTrayIdx !== null
+      ? state.tray[state.placingTrayIdx]?.defId
+      : (state.movingBuildingUid ? state.items.get(state.movingBuildingUid)?.defId : null);
+    if (placingDefId && hoverHex) {
+      const check = canPlaceBuilding(placingDefId, hoverHex.q, hoverHex.r, state.placingRot);
+      const hexes = getShapeOffsets(placingDefId, state.placingRot).map(([dq, dr]) => [hoverHex.q + dq, hoverHex.r + dr]);
+      for (const [hq, hr] of hexes) {
+        const { x, y } = axialToWorld(hq, hr, S);
+        drawHexPath(x, y, S - 2);
+        ctx.fillStyle = check.ok ? 'rgba(108, 197, 81, 0.35)' : 'rgba(231, 111, 81, 0.38)';
+        ctx.fill();
+        ctx.strokeStyle = check.ok ? '#6cc551' : '#e76f51';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+      }
+    }
+
+    // 6. Draw Hover Hex Outline
+    if (hoverHex && getTile(hoverHex.q, hoverHex.r)) {
+      const { x, y } = axialToWorld(hoverHex.q, hoverHex.r, S);
+      drawHexPath(x, y, S - 1.5);
+      ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+    }
+
+    // 7. Draw Dragged Item Following Cursor
+    if (drag && drag.mode === 'item' && drag.moved) {
+      const item = state.items.get(drag.itemUid);
+      if (item) {
+        const w = screenToWorld(drag.curX, drag.curY);
+        drawSingleToken(w.x, w.y, DEFS[item.defId], item, S, true);
+      }
+    }
+
+    ctx.restore();
+
+    // 8. Draw Corner Minimap
+    drawMinimap(W, H);
+  }
+
+  function drawItemOnBoard(item, S) {
+    const def = DEFS[item.defId];
+    const hexes = getItemHexes(item);
+    const isSel = state.selectedUid === item.uid;
+
+    if (hexes.length > 1) {
+      // Multi-hex polyhex building footprint
+      const centers = hexes.map(([hq, hr]) => axialToWorld(hq, hr, S));
+      for (const c of centers) {
+        drawHexPath(c.x, c.y, S - 4);
+        ctx.fillStyle = def.color;
+        ctx.globalAlpha = 0.85;
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = isSel ? '#ffffff' : '#1b2028';
+        ctx.lineWidth = isSel ? 3 : 2;
+        ctx.stroke();
+      }
+      // Connect centers to emphasize unified polyhex shape
+      ctx.strokeStyle = 'rgba(20,25,33,0.45)';
+      ctx.lineWidth = 10;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(centers[0].x, centers[0].y);
+      for (let i = 1; i < centers.length; i++) ctx.lineTo(centers[i].x, centers[i].y);
+      ctx.stroke();
+
+      const avgX = centers.reduce((a, c) => a + c.x, 0) / centers.length;
+      const avgY = centers.reduce((a, c) => a + c.y, 0) / centers.length;
+      drawLabel(avgX, avgY, def.short, '#11161d', 10.5, true);
+
+      // Dock pod count badge
+      if (def.bType === 'dock') {
+        const txt = `${item.dockPods.length}/${def.slots} POD`;
+        drawBadge(avgX, avgY + 14, txt, item.dockPods.length > 0 ? '#f4a261' : '#263240');
+      }
+      // Extractor status badge
+      if (def.bType === 'extractor') {
+        if (item.working) {
+          const pct = Math.min(1, item.working.t / item.working.dur);
+          drawBadge(avgX, avgY + 14, `${Math.ceil(item.working.dur - item.working.t)}s`, '#2a9d8f');
+          ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.arc(avgX, avgY, 16, -Math.PI/2, -Math.PI/2 + Math.PI*2*pct); ctx.stroke();
+        } else if (item.readyPod) {
+          drawBadge(avgX, avgY + 14, 'POD READY', '#f4a261');
+        } else {
+          drawBadge(avgX, avgY + 14, `RUN -${def.cost}⚡`, '#2b3544');
+        }
+      }
+    } else {
+      const { x, y } = axialToWorld(item.q, item.r, S);
+      drawSingleToken(x, y, def, item, S, false, isSel);
+    }
+  }
+
+  function drawSingleToken(x, y, def, item, S, lifted = false, selected = false) {
+    ctx.save();
+    if (lifted) {
+      ctx.shadowColor = 'rgba(0,0,0,0.5)';
+      ctx.shadowBlur = 12;
+      ctx.translate(0, -4);
+    }
+    const r = S * 0.56;
+    if (def.kind === 'building') {
+      drawHexPath(x, y, S * 0.68);
+    } else if (def.kind === 'pod' || def.kind === 'crate') {
+      ctx.beginPath(); ctx.roundRect(x - r * 0.85, y - r * 0.78, r * 1.7, r * 1.56, 6);
+    } else if (def.kind === 'tool') {
+      ctx.beginPath();
+      ctx.moveTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r, y);
+      ctx.closePath();
+    } else {
+      ctx.beginPath(); ctx.arc(x, y, r * 0.82, 0, Math.PI * 2);
+    }
+
+    ctx.fillStyle = def.color;
+    ctx.fill();
+    ctx.lineWidth = selected ? 3 : (def.special ? 2.4 : 1.8);
+    ctx.strokeStyle = selected ? '#ffffff' : (def.special ? '#fff3b0' : '#1b2028');
+    ctx.stroke();
+
+    drawLabel(x, y, def.short, '#10151c', 9.2, true);
+
+    // Durability charge pips on multi-charge tools
+    if (def.kind === 'tool' && (def.charges || 1) > 1) {
+      drawBadge(x, y + 14, `${item.charges}/${def.charges}`, '#1d2633');
+    }
+    if (def.bType === 'dock') {
+      drawBadge(x, y + 14, `${item.dockPods.length}/${def.slots}`, item.dockPods.length > 0 ? '#f4a261' : '#263240');
+    }
+    if (def.bType === 'extractor') {
+      if (item.working) drawBadge(x, y + 14, `${Math.ceil(item.working.dur - item.working.t)}s`, '#2a9d8f');
+      else if (item.readyPod) drawBadge(x, y + 14, 'POD', '#f4a261');
+    }
+    ctx.restore();
+  }
+
+  function drawLabel(x, y, text, color, size = 10, bold = false) {
+    ctx.fillStyle = color;
+    ctx.font = `${bold ? '700' : '600'} ${size}px system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, x, y);
+  }
+
+  function drawBadge(x, y, text, bg) {
+    ctx.font = '700 8.5px system-ui, sans-serif';
+    const w = ctx.measureText(text).width + 8;
+    ctx.fillStyle = bg;
+    ctx.beginPath(); ctx.roundRect(x - w / 2, y - 6, w, 12, 4); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(text, x, y + 0.5);
+  }
+
+  function drawMinimap(W, H) {
+    const mw = 170, mh = 135;
+    const mx = W - mw - 12, my = H - mh - 12;
+    ctx.fillStyle = 'rgba(18, 23, 30, 0.92)';
+    ctx.strokeStyle = '#3d4859';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.roundRect(mx, my, mw, mh, 8); ctx.fill(); ctx.stroke();
+
+    const cx = mx + mw / 2, cy = my + mh / 2 + 4;
+    const ms = 4.2;
+    for (const tile of state.tiles.values()) {
+      const p = axialToWorld(tile.q, tile.r, ms);
+      ctx.fillStyle = TERRAIN[tile.terrain].fill;
+      ctx.fillRect(cx + p.x - 2.6, cy + p.y - 2.6, 5.2, 5.2);
+    }
+    // Viewport indicator box
+    const ratio = ms / state.hexSize;
+    const vw = (W / state.zoom) * ratio;
+    const vh = (H / state.zoom) * ratio;
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(cx + state.camX * ratio - vw / 2, cy + state.camY * ratio - vh / 2, vw, vh);
+    drawLabel(mx + mw / 2, my + 10, 'PLANET FRONTIER', '#9aa7b8', 8.5, true);
+  }
+
+  // =========================================================================
+  // 11. INPUT HANDLING (Click, Drag, Pan, Zoom, Rotate)
+  // =========================================================================
+  function getHexAtScreen(sx, sy) {
+    const w = screenToWorld(sx, sy);
+    return worldToAxial(w.x, w.y, state.hexSize);
+  }
+
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+  canvas.addEventListener('pointerdown', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+    const h = getHexAtScreen(sx, sy);
+
+    // Right-click rotates if placing, otherwise pans
+    if (e.button === 2) {
+      if (state.placingTrayIdx !== null || state.movingBuildingUid !== null) {
+        state.placingRot = (state.placingRot + 1) % 6;
+        return;
+      }
+      drag = { mode: 'pan', startX: sx, startY: sy, camStartX: state.camX, camStartY: state.camY, moved: true };
+      canvas.classList.add('dragging');
+      return;
+    }
+    if (e.button === 1) {
+      drag = { mode: 'pan', startX: sx, startY: sy, camStartX: state.camX, camStartY: state.camY, moved: true };
+      canvas.classList.add('dragging');
+      return;
+    }
+
+    // Left-click while placing from Tray or Moving Building
+    if (state.placingTrayIdx !== null || state.movingBuildingUid !== null) {
+      const defId = state.placingTrayIdx !== null
+        ? state.tray[state.placingTrayIdx].defId
+        : state.items.get(state.movingBuildingUid).defId;
+      const check = canPlaceBuilding(defId, h.q, h.r, state.placingRot);
+      if (!check.ok) {
+        showToast(check.reason, 'warn');
+        return;
+      }
+      if (state.placingTrayIdx !== null) {
+        const entry = state.tray.splice(state.placingTrayIdx, 1)[0];
+        const placed = spawnItem(entry.defId, h.q, h.r, state.placingRot);
+        if (DEFS[placed.defId].bType === 'dock') addRoverForDock(placed);
+        state.placingTrayIdx = null;
+        recalcPower();
+        showToast(`Placed ${DEFS[placed.defId].name}!`, 'good');
+      } else {
+        const b = state.items.get(state.movingBuildingUid);
+        b.q = h.q; b.r = h.r; b.rot = state.placingRot;
+        state.movingBuildingUid = null;
+        showToast(`Moved ${DEFS[b.defId].name}`, 'good');
+      }
+      canvas.classList.remove('placing');
+      updateHUD();
+      return;
+    }
+
+    // Check if clicking an item on hex
+    const occ = buildOccupancy();
+    const uid = occ.get(hexKey(h.q, h.r));
+    if (uid) {
+      const item = state.items.get(uid);
+      const def = DEFS[item.defId];
+      if (def.shape === 'single' && def.kind !== 'building') {
+        drag = { mode: 'item', itemUid: uid, startX: sx, startY: sy, curX: sx, curY: sy, origQ: item.q, origR: item.r, moved: false };
+        return;
+      }
+      // Building click
+      handleBuildingClick(item);
+      return;
+    }
+
+    // Empty or terrain hex -> prepare pan OR terrain click
+    drag = { mode: 'pan_or_click', startX: sx, startY: sy, camStartX: state.camX, camStartY: state.camY, hex: h, moved: false };
+  });
+
+  window.addEventListener('pointermove', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+    hoverHex = getHexAtScreen(sx, sy);
+
+    if (!drag) return;
+    const dist = Math.hypot(sx - drag.startX, sy - drag.startY);
+    if (dist > 6) drag.moved = true;
+
+    if (drag.mode === 'pan' || (drag.mode === 'pan_or_click' && drag.moved)) {
+      state.camX = drag.camStartX - (sx - drag.startX) / state.zoom;
+      state.camY = drag.camStartY - (sy - drag.startY) / state.zoom;
+      canvas.classList.add('dragging');
+    } else if (drag.mode === 'item') {
+      drag.curX = sx; drag.curY = sy;
+      if (drag.moved) canvas.classList.add('dragging');
+    }
+  });
+
+  window.addEventListener('pointerup', (e) => {
+    if (!drag) return;
+    const rect = canvas.getBoundingClientRect();
+    const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+    const h = getHexAtScreen(sx, sy);
+
+    if (drag.mode === 'pan_or_click' && !drag.moved) {
+      handleTerrainClick(drag.hex);
+    } else if (drag.mode === 'item') {
+      const item = state.items.get(drag.itemUid);
+      if (item) {
+        if (!drag.moved) {
+          handleSingleItemClick(item);
+        } else {
+          handleSingleItemDrop(item, h);
+        }
+      }
+    }
+
+    drag = null;
+    canvas.classList.remove('dragging');
+  });
+
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const factor = e.deltaY < 0 ? 1.12 : 0.89;
+    state.zoom = Math.max(0.45, Math.min(2.2, state.zoom * factor));
+  }, { passive: false });
+
+  window.addEventListener('keydown', (e) => {
+    state.keys[e.code] = true;
+    if (e.code === 'KeyR' && (state.placingTrayIdx !== null || state.movingBuildingUid !== null)) {
+      state.placingRot = (state.placingRot + 1) % 6;
+    }
+    if (e.code === 'Escape') {
+      state.placingTrayIdx = null;
+      state.movingBuildingUid = null;
+      state.selectedUid = null;
+      state.selectedTileKey = null;
+      canvas.classList.remove('placing');
+      updateHUD();
+    }
+  });
+  window.addEventListener('keyup', (e) => { state.keys[e.code] = false; });
+
+  // =========================================================================
+  // 12. INTERACTION HANDLERS
+  // =========================================================================
+  function handleSingleItemClick(item) {
+    const def = DEFS[item.defId];
+    state.selectedUid = item.uid;
+    state.selectedTileKey = null;
+
+    // Clicking a Resource Pod on the ground -> dispatch Rover to haul it back to Dock!
+    if (def.kind === 'pod') {
+      dispatchRover({
+        type: 'pickup_item', itemUid: item.uid, q: item.q, r: item.r,
+        dur: 1.4, cost: state.pickupCost, label: `Collect ${def.name}`
+      });
+      return;
+    }
+    // Clicking a Rare Crate on the ground -> show inspector with Unpack button (so player can choose to merge or open!)
+    renderInspector();
+  }
+
+  function handleSingleItemDrop(item, targetHex) {
+    const tile = getTile(targetHex.q, targetHex.r);
+    if (!tile) return;
+
+    const occ = buildOccupancy();
+    const occUid = occ.get(hexKey(targetHex.q, targetHex.r));
+
+    // 1. Dropped onto another item -> try Merge!
+    if (occUid && occUid !== item.uid) {
+      const targetItem = state.items.get(occUid);
+      if (tryMergeAt(targetItem, item)) return;
+      return;
+    }
+
+    // 2. Dropped a Terra-Tool onto a valid terraforming target -> deploy!
+    if (DEFS[item.defId].kind === 'tool') {
+      const chk = checkToolOnTile(item, tile);
+      if (chk.ok) {
+        deployTool(item, tile);
+        return;
+      } else if (chk.reason && (!TERRAIN[tile.terrain].buildable || tile.terrain === 'dirt')) {
+        showToast(chk.reason, 'warn');
+        return;
+      }
+    }
+
+    // 3. Otherwise move cleanly to empty buildable hex
+    if (TERRAIN[tile.terrain].buildable && !tile.activeWork && !occUid) {
+      item.q = targetHex.q;
+      item.r = targetHex.r;
+    }
+  }
+
+  function handleBuildingClick(item) {
+    const def = DEFS[item.defId];
+    state.selectedUid = item.uid;
+    state.selectedTileKey = null;
+
+    // Quick-action on Extractors: if readyPod -> dispatch Rover; if idle -> start extracting!
+    if (def.bType === 'extractor') {
+      if (item.readyPod) {
+        dispatchRover({
+          type: 'pickup_extractor', extUid: item.uid, q: item.q, r: item.r,
+          dur: 1.4, cost: state.pickupCost, label: `Collect from ${def.name}`
+        });
+      } else if (!item.working) {
+        if (spendBattery(def.cost)) {
+          item.working = { t: 0, dur: def.dur };
+          showToast(`${def.name} started (-${def.cost} ⚡)`, 'good');
+        }
+      }
+    }
+    renderInspector();
+  }
+
+  function handleTerrainClick(h) {
+    const tile = getTile(h.q, h.r);
+    if (!tile) return;
+    state.selectedUid = null;
+    state.selectedTileKey = hexKey(h.q, h.r);
+    const info = TERRAIN[tile.terrain];
+
+    // Mountain -> Mine with Rover
+    if (info.isMountain) {
+      if (!isAdjacentToCleared(h.q, h.r)) {
+        showToast('Clear a hex adjacent to this Mountain first', 'warn');
+        return;
+      }
+      dispatchRover({
+        type: 'mine_mountain', q: h.q, r: h.r, dur: 2.5, cost: 3, label: 'Mine Mountain'
+      });
+      renderInspector();
+      return;
+    }
+
+    // Crashed Wreck -> Rover Expedition
+    if (info.landmark) {
+      dispatchRover({
+        type: 'expedition', q: h.q, r: h.r,
+        dur: info.landmark.dur, cost: info.landmark.cost,
+        crateTier: info.landmark.crateTier, label: `Expedition: ${info.landmark.name}`
+      });
+      renderInspector();
+      return;
+    }
+
+    // Tier-3 Hostile Frontier -> First-Contact Scan to unlock Tier-3 tool!
+    if (info.hostile && info.tier === 3 && !state.scansUnlocked[info.biome]) {
+      if (!isAdjacentToCleared(h.q, h.r)) {
+        showToast('Expand up to this Tier-3 frontier to scan it!', 'warn');
+      } else {
+        dispatchRover({
+          type: 'scan', biome: info.biome, q: h.q, r: h.r,
+          dur: 3, cost: 6, noPod: true, label: `Scan ${info.label}`
+        });
+      }
+      renderInspector();
+      return;
+    }
+
+    renderInspector();
+  }
+
+  // =========================================================================
+  // 13. HUD & INSPECTOR UI
+  // =========================================================================
+  function updateHUD() {
+    document.getElementById('batVal').textContent = state.battery.toFixed(1);
+    document.getElementById('batMax').textContent = state.maxBattery;
+    document.getElementById('batRate').textContent = state.batteryRate.toFixed(1);
+    const pct = state.maxBattery > 0 ? (state.battery / state.maxBattery) * 100 : 0;
+    document.getElementById('batFill').style.width = `${Math.min(100, pct)}%`;
+
+    let lush = 0, cleared = 0;
+    for (const t of state.tiles.values()) {
+      if (TERRAIN[t.terrain].isLush) lush++;
+      if (TERRAIN[t.terrain].cleared) cleared++;
+    }
+    document.getElementById('lushCount').textContent = lush;
+    document.getElementById('clearedCount').textContent = cleared;
+    document.getElementById('ambianceLabel').textContent =
+      lush >= 25 ? '🦋 Butterflies & Clear Sky' : (lush >= 10 ? '🌧 Gentle Rain' : 'Dry Frontier');
+
+    renderTray();
+    renderInspector();
+  }
+
+  function selectTrayIndex(idx) {
+    state.placingTrayIdx = idx;
+    state.movingBuildingUid = null;
+    state.placingRot = 0;
+    canvas.classList.add('placing');
+    renderTray();
+  }
+
+  function renderTray() {
+    const panel = document.getElementById('trayPanel');
+    const list = document.getElementById('trayList');
+    if (state.tray.length === 0) {
+      panel.classList.add('hidden');
+      return;
+    }
+    panel.classList.remove('hidden');
+    list.innerHTML = '';
+    state.tray.forEach((entry, idx) => {
+      const def = DEFS[entry.defId];
+      const div = document.createElement('div');
+      div.className = 'tray-item' + (state.placingTrayIdx === idx ? ' active' : '');
+      div.innerHTML = `
+        <div>
+          <b>${def.name}</b>
+          <small>${SHAPES[def.shape].length}-hex ${def.near ? '· near ' + def.near : (def.onSoil ? '· on Dirt/Lush' : '')}</small>
+        </div>
+        <span style="width:12px;height:12px;border-radius:3px;background:${def.color};display:inline-block;"></span>
+      `;
+      div.onclick = () => {
+        if (state.placingTrayIdx === idx) {
+          state.placingTrayIdx = null;
+          canvas.classList.remove('placing');
+        } else {
+          selectTrayIndex(idx);
+        }
+        renderTray();
+      };
+      list.appendChild(div);
+    });
+  }
+
+  function renderInspector() {
+    const box = document.getElementById('inspector');
+    const titleEl = document.getElementById('inspTitle');
+    const subEl = document.getElementById('inspSub');
+    const actEl = document.getElementById('inspActions');
+    const dockEl = document.getElementById('inspDock');
+    actEl.innerHTML = '';
+    dockEl.innerHTML = '';
+    dockEl.classList.add('hidden');
+
+    if (state.selectedUid && state.items.has(state.selectedUid)) {
+      const item = state.items.get(state.selectedUid);
+      const def = DEFS[item.defId];
+      box.classList.remove('hidden');
+      titleEl.textContent = def.name;
+
+      const sameCount = [...state.items.values()].filter(i => i.defId === item.defId).length;
+      let sub = `${SHAPES[def.shape].length}-hex · ${sameCount} on map`;
+      if (def.maxBat) sub += ` · +${def.maxBat} Max ⚡, +${def.rate}/s`;
+      if (def.kind === 'tool') sub += ` · Cost -${def.cost} ⚡ · Charges ${item.charges}/${def.charges}`;
+      if (def.bType === 'dock') sub += ` · ${def.slots} Pod slot(s) · Click pods below to unpack!`;
+      if (def.bType === 'extractor') sub += ` · Click building to run (-${def.cost} ⚡)`;
+      subEl.textContent = sub;
+
+      // Unpack Rare Crate directly
+      if (def.kind === 'crate') {
+        const b = document.createElement('button');
+        b.className = 'primary';
+        b.textContent = `Open ${def.name}`;
+        b.onclick = () => {
+          state.items.delete(item.uid);
+          state.selectedUid = null;
+          unpackPodOrCrate(def.id, item.q, item.r);
+        };
+        actEl.appendChild(b);
+      }
+
+      // Building Upgrade / Move controls
+      if (def.kind === 'building' && !def.fixed) {
+        if (def.chain && !def.maxTier) {
+          const nextName = CHAINS[def.chain].tiers[def.tierIdx + 1].name;
+          const b3 = document.createElement('button');
+          b3.className = 'primary';
+          b3.textContent = `Merge 3 → ${nextName}`;
+          b3.disabled = sameCount < 3;
+          b3.onclick = () => upgradeBuildingsFromMap(def.id, 3);
+          actEl.appendChild(b3);
+
+          if (sameCount >= 5) {
+            const b5 = document.createElement('button');
+            b5.className = 'primary';
+            b5.textContent = `Merge 5 → 2× ${nextName}`;
+            b5.onclick = () => upgradeBuildingsFromMap(def.id, 5);
+            actEl.appendChild(b5);
+          }
+        }
+        const bMove = document.createElement('button');
+        bMove.textContent = 'Move [R]';
+        bMove.onclick = () => {
+          state.movingBuildingUid = item.uid;
+          state.placingTrayIdx = null;
+          state.placingRot = item.rot || 0;
+          canvas.classList.add('placing');
+          showToast(`Click a valid hex to place ${def.name} (R to rotate)`, 'good');
+        };
+        actEl.appendChild(bMove);
+      }
+
+      // Rover Dock slots UI
+      if (def.bType === 'dock') {
+        dockEl.classList.remove('hidden');
+        for (let i = 0; i < def.slots; i++) {
+          const podId = item.dockPods[i];
+          const slot = document.createElement('div');
+          slot.className = 'dock-slot' + (podId ? ' filled' : '');
+          if (podId) {
+            const pDef = DEFS[podId];
+            slot.textContent = pDef.kind === 'crate' ? `📦 ${pDef.short} (Place)` : `📦 ${pDef.short} (Unpack)`;
+            slot.onclick = () => {
+              item.dockPods.splice(i, 1);
+              if (pDef.kind === 'crate') {
+                // Rare Crates drop onto a free hex so you can merge OR open them!
+                const spot = findFreeClearedHex(item.q, item.r);
+                if (spot) {
+                  const cr = spawnItem(podId, spot[0], spot[1], 0);
+                  state.selectedUid = cr.uid;
+                  showToast(`Placed ${pDef.name} on board — merge 3 or click Open!`, 'good');
+                }
+              } else {
+                unpackPodOrCrate(podId, item.q, item.r);
+              }
+              updateHUD();
+            };
+          } else {
+            slot.textContent = 'Empty Slot';
+          }
+          dockEl.appendChild(slot);
+        }
+      }
+      return;
+    }
+
+    if (state.selectedTileKey && state.tiles.has(state.selectedTileKey)) {
+      const tile = state.tiles.get(state.selectedTileKey);
+      const info = TERRAIN[tile.terrain];
+      box.classList.remove('hidden');
+      titleEl.textContent = info.label + (tile.isSpring && info.hostile ? ' (Frozen Spring!)' : '');
+      let sub = `Hex (${tile.q}, ${tile.r})`;
+      if (info.hostile) sub += ` · Needs ${info.biome === 'glacier' ? 'Heater' : info.biome === 'basalt' ? 'Crusher' : 'Purifier'} ${roman(info.tier)}`;
+      if (info.isMountain) sub += ' · Click to mine Metal Pod (-3 ⚡) or place Ore Drill beside it';
+      if (info.landmark) sub += ` · Click for Rover Expedition (-${info.landmark.cost} ⚡, ${info.landmark.dur}s)`;
+      if (tile.terrain === 'stone') sub += ' · Drag Crusher here to make Sand';
+      if (tile.terrain === 'sand') sub += ' · Drag Composter here to make Fertile Dirt';
+      if (tile.terrain === 'dirt') sub += ' · Drag Planter here (must touch Water, Bio-Dome, or Lush)';
+      subEl.textContent = sub;
+      return;
+    }
+
+    box.classList.add('hidden');
+  }
+
+  function showToast(msg, cls = '') {
+    const wrap = document.getElementById('toasts');
+    const div = document.createElement('div');
+    div.className = 'toast ' + cls;
+    div.textContent = msg;
+    wrap.appendChild(div);
+    setTimeout(() => div.remove(), 3000);
+  }
+
+  function roman(n) { return ['', 'I', 'II', 'III', 'IV'][n] || n; }
+
+  // =========================================================================
+  // 14. BUTTONS & EXPERIMENT HOOKS
+  // =========================================================================
+  document.getElementById('btnCenter').onclick = () => { state.camX = 0; state.camY = 0; state.zoom = 1.0; };
+  document.getElementById('btnToggleTest').onclick = () => document.getElementById('testPanel').classList.toggle('hidden');
+  document.getElementById('btnHelp').onclick = () => document.getElementById('helpPanel').classList.toggle('hidden');
+  document.getElementById('inspClose').onclick = () => { state.selectedUid = null; state.selectedTileKey = null; renderInspector(); };
+
+  document.getElementById('selFlower').onchange = (e) => {
+    state.flowerMode = e.target.value;
+    showToast(`7-Hex Flower mode: ${e.target.options[e.target.selectedIndex].text}`, 'good');
+  };
+  document.getElementById('selPickupCost').onchange = (e) => {
+    state.pickupCost = Number(e.target.value);
+    showToast(`Local Rover Pod pickup cost: ${state.pickupCost} ⚡`, 'good');
+  };
+
+  document.getElementById('btnRefill').onclick = () => {
+    state.battery = Math.min(state.maxBattery, state.battery + 25);
+    updateHUD();
+  };
+  document.getElementById('btnSpawnTools').onclick = () => {
+    const pack = ['thermal_2', 'metal_2', 'silica_2', 'spore_2', 'seed_2'];
+    for (const id of pack) {
+      const s = findFreeClearedHex(0, 0);
+      if (s) spawnItem(id, s[0], s[1]);
+    }
+    showToast('Spawned 1 of each T1 Terra-Tool!', 'good');
+    updateHUD();
+  };
+  document.getElementById('btnSpawnSpecial').onclick = () => {
+    const pack = ['solar_2', 'solar_2', 'solar_2', 'drill_2', 'dock_2', 'dock_2', 'dome_2'];
+    for (const id of pack) state.tray.push({ uid: nextUid++, defId: id });
+    showToast('Added 3× Scrap Solar, Drill, 2× Docks & Greenhouse to Tray!', 'good');
+    updateHUD();
+  };
+  document.getElementById('btnSpawnFlower').onclick = () => {
+    // Spawn 7 iron ore around a free center if possible, else near base
+    let spawned = 0;
+    for (let i = 0; i < 7; i++) {
+      const s = findFreeClearedHex(0, 1);
+      if (s) { spawnItem('metal_1', s[0], s[1]); spawned++; }
+    }
+    showToast(`Spawned ${spawned}× Iron Ore — arrange a 7-hex ring to test Hexa-Flower!`, 'good');
+    updateHUD();
+  };
+  document.getElementById('btnUnlockAll').onclick = () => {
+    state.scansUnlocked = { glacier: true, basalt: true, salt: true };
+    showToast('All Tier-3 Frontier Scans unlocked!', 'good');
+  };
+  document.getElementById('btnReset').onclick = () => initWorld();
+
+  // =========================================================================
+  // 15. MAIN LOOP
+  // =========================================================================
+  initWorld();
+  let lastT = performance.now();
+  let hudTimer = 0;
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastT) / 1000);
+    lastT = now;
+    stepSim(dt);
+    hudTimer += dt;
+    if (hudTimer >= 0.1) {
+      hudTimer = 0;
+      document.getElementById('batVal').textContent = state.battery.toFixed(1);
+      const pct = state.maxBattery > 0 ? (state.battery / state.maxBattery) * 100 : 0;
+      document.getElementById('batFill').style.width = `${Math.min(100, pct)}%`;
+    }
+    render();
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

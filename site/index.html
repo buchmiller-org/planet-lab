@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Planet Lab — Terraforming Game Prototypes</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <style>
+    :root {
+      --bg: #11161e;
+      --bg-glow: #182332;
+      --surface: rgba(23, 30, 41, 0.9);
+      --surface-hover: rgba(31, 41, 56, 0.96);
+      --border: #2c3849;
+      --border-strong: #44556d;
+      --text: #eaf0f7;
+      --muted: #96a5b8;
+      --warm: #f26a36;
+      --atmo: #38bdf8;
+      --vit: #6cc551;
+      --gold: #ffd166;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 15% 10%, rgba(56, 189, 248, 0.12), transparent 42%),
+        radial-gradient(circle at 85% 18%, rgba(108, 197, 81, 0.10), transparent 40%),
+        linear-gradient(180deg, var(--bg-glow) 0%, var(--bg) 55%);
+      line-height: 1.5;
+    }
+
+    .wrap {
+      max-width: 920px;
+      margin: 0 auto;
+      padding: 48px 24px 64px;
+    }
+
+    header {
+      margin-bottom: 40px;
+    }
+
+    .eyebrow {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--atmo);
+      margin-bottom: 10px;
+    }
+
+    h1 {
+      margin: 0 0 10px;
+      font-size: clamp(28px, 4vw, 38px);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .subtitle {
+      margin: 0;
+      color: var(--muted);
+      max-width: 640px;
+      font-size: 15px;
+    }
+
+    .concept {
+      margin-bottom: 44px;
+    }
+
+    .concept-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .concept-title {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 0;
+      font-size: 22px;
+      letter-spacing: 0.04em;
+    }
+
+    .concept-title img {
+      width: 26px;
+      height: 26px;
+      display: block;
+    }
+
+    .concept-desc {
+      margin: 0 0 20px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .featured {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      flex-wrap: wrap;
+      padding: 24px;
+      margin-bottom: 16px;
+      background: linear-gradient(135deg, rgba(28, 39, 54, 0.96), rgba(22, 30, 42, 0.96));
+      border: 1px solid var(--border-strong);
+      border-radius: 14px;
+      text-decoration: none;
+      color: inherit;
+      transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    .featured:hover {
+      transform: translateY(-2px);
+      border-color: var(--vit);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+    }
+
+    .featured-body {
+      flex: 1 1 360px;
+    }
+
+    .badge-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(108, 197, 81, 0.16);
+      color: var(--vit);
+      border: 1px solid rgba(108, 197, 81, 0.35);
+    }
+
+    .badge.version {
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--atmo);
+      border-color: rgba(56, 189, 248, 0.32);
+    }
+
+    .featured h3 {
+      margin: 0 0 6px;
+      font-size: 20px;
+    }
+
+    .featured p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .cta {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 11px 18px;
+      border-radius: 10px;
+      background: var(--vit);
+      color: #0d1610;
+      font-weight: 700;
+      font-size: 14px;
+      white-space: nowrap;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 14px;
+    }
+
+    .card {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 18px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      text-decoration: none;
+      color: inherit;
+      transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+    }
+
+    .card:hover {
+      transform: translateY(-2px);
+      background: var(--surface-hover);
+      border-color: var(--atmo);
+    }
+
+    .card h3 {
+      margin: 8px 0 6px;
+      font-size: 16px;
+    }
+
+    .card p {
+      margin: 0 0 14px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .card-link {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--atmo);
+    }
+
+    footer {
+      margin-top: 48px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header>
+      <span class="eyebrow">Playable Web Prototypes</span>
+      <h1>Planet Lab</h1>
+      <p class="subtitle">
+        Standalone browser prototypes exploring planet-terraforming mechanics. Click any build to play directly in the browser.
+      </p>
+    </header>
+
+    <section class="concept" aria-labelledby="concept-hexaform">
+      <div class="concept-header">
+        <h2 class="concept-title" id="concept-hexaform">
+          <img src="./favicon.svg" alt="" />
+          HEXAFORM
+        </h2>
+        <span class="subtitle">Pure 2→1 Hex-Grid Merge × Staged Planet Terraforming</span>
+      </div>
+      <p class="concept-desc">
+        Terraform a barren hex frontier from scratch by merging resources directly on the board, powering fixed planetary stations, thawing glacier and dust zones, and landing the Colony Ship.
+      </p>
+
+      <a class="featured" href="./prototypes/hexaform/v4.html">
+        <div class="featured-body">
+          <div class="badge-row">
+            <span class="badge">Latest</span>
+            <span class="badge version">v4</span>
+          </div>
+          <h3>Staged Terraforming &amp; Colony Finale</h3>
+          <p>
+            6 phased zones, fixed Warmth &amp; Atmo stations, staged Algae → Mushroom → Forest/Oasis ecology, Rover task queueing with 4× Extractor Assist, and the Colony Ship finale.
+          </p>
+        </div>
+        <span class="cta">Play v4 →</span>
+      </a>
+
+      <div class="grid">
+        <a class="card" href="./prototypes/hexaform/v3.html">
+          <div>
+            <span class="badge version">v3</span>
+            <h3>Cross-Biome Ecology</h3>
+            <p>Earlier iteration testing multi-biome ecological chains and broader frontier expansion.</p>
+          </div>
+          <span class="card-link">Open v3 →</span>
+        </a>
+
+        <a class="card" href="./prototypes/hexaform/v2.html">
+          <div>
+            <span class="badge version">v2</span>
+            <h3>2→1 Merge &amp; Rover Operator</h3>
+            <p>Pivot to pure 2→1 on-board merging with an active Rover operator loop.</p>
+          </div>
+          <span class="card-link">Open v2 →</span>
+        </a>
+
+        <a class="card" href="./prototypes/hexaform/v1.html">
+          <div>
+            <span class="badge version">v1</span>
+            <h3>Initial Greybox</h3>
+            <p>First playable hex-grid terraforming greybox prototype.</p>
+          </div>
+          <span class="card-link">Open v1 →</span>
+        </a>
+      </div>
+    </section>
+
+    <!--
+      To publish prototypes for another concept, duplicate the <section class="concept"> block above
+      and link to ./prototypes/<concept-slug>/v1.html (relative paths only).
+    -->
+
+    <footer>
+      Desktop mouse &amp; keyboard recommended · Single-file HTML prototypes
+    </footer>
+  </main>
+</body>
+</html>
