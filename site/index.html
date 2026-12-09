@@ -7,363 +7,528 @@
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <style>
     :root {
-      --bg: #11161e;
-      --bg-glow: #182332;
-      --surface: rgba(23, 30, 41, 0.9);
-      --surface-hover: rgba(31, 41, 56, 0.96);
-      --border: #2c3849;
-      --border-strong: #44556d;
-      --text: #eaf0f7;
-      --muted: #96a5b8;
-      --warm: #f26a36;
-      --atmo: #38bdf8;
-      --vit: #6cc551;
-      --gold: #ffd166;
+      --bg: #111110;
+      --surface: #181816;
+      --surface-hover: #20201d;
+      --border: #272723;
+      --border-strong: #3b3b35;
+      --text: #eae8e1;
+      --muted: #9e9b90;
+      --dim: #6b6961;
+      --accent: #d97745;
+      --mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
 
-    * {
+    *,
+    *::before,
+    *::after {
       box-sizing: border-box;
     }
 
     body {
       margin: 0;
       min-height: 100vh;
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
       color: var(--text);
-      background:
-        radial-gradient(circle at 15% 10%, rgba(56, 189, 248, 0.12), transparent 42%),
-        radial-gradient(circle at 85% 18%, rgba(108, 197, 81, 0.10), transparent 40%),
-        linear-gradient(180deg, var(--bg-glow) 0%, var(--bg) 55%);
+      font-family: var(--sans);
+      font-size: 15px;
       line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a {
+      color: inherit;
+    }
+
+    a:focus-visible,
+    summary:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+      border-radius: 4px;
     }
 
     .wrap {
-      max-width: 920px;
+      max-width: 840px;
       margin: 0 auto;
-      padding: 48px 24px 64px;
+      padding: 56px 24px 72px;
     }
 
-    header {
-      margin-bottom: 40px;
-    }
-
-    .eyebrow {
-      display: inline-block;
-      font-size: 12px;
-      font-weight: 600;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      color: var(--atmo);
-      margin-bottom: 10px;
+    .site-header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px 24px;
+      flex-wrap: wrap;
+      padding-bottom: 24px;
+      border-bottom: 1px solid var(--border-strong);
     }
 
     h1 {
-      margin: 0 0 10px;
-      font-size: clamp(28px, 4vw, 38px);
-      font-weight: 700;
-      letter-spacing: -0.02em;
+      margin: 0 0 6px;
+      font-size: clamp(26px, 3.6vw, 32px);
+      font-weight: 650;
+      letter-spacing: -0.025em;
+      line-height: 1.15;
     }
 
     .subtitle {
       margin: 0;
       color: var(--muted);
-      max-width: 640px;
-      font-size: 15px;
+      font-size: 14px;
     }
 
-    .concept {
-      margin-bottom: 44px;
+    .header-meta {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--dim);
+      white-space: nowrap;
+      padding-bottom: 2px;
     }
 
-    .concept-header {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 16px;
-      flex-wrap: wrap;
-      margin-bottom: 14px;
-      padding-bottom: 10px;
-      border-bottom: 1px solid var(--border);
-    }
-
-    .concept-title {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      margin: 0;
-      font-size: 22px;
-      letter-spacing: 0.04em;
-    }
-
-    .concept-title img {
-      width: 26px;
-      height: 26px;
+    .projects {
       display: block;
     }
 
-    .concept-desc {
-      margin: 0 0 20px;
-      color: var(--muted);
-      font-size: 14px;
+    .concept {
+      display: grid;
+      grid-template-columns: 36px 1fr auto;
+      gap: 0 18px;
+      align-items: start;
+      padding: 28px 0;
+      border-bottom: 1px solid var(--border);
     }
 
-    .featured {
+    .concept-index {
+      grid-column: 1;
+      padding-top: 4px;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--dim);
+      user-select: none;
+    }
+
+    .concept-main {
+      grid-column: 2;
+      min-width: 0;
+    }
+
+    .concept-head {
       display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 24px;
+      align-items: baseline;
       flex-wrap: wrap;
-      padding: 24px;
-      margin-bottom: 16px;
-      background: linear-gradient(135deg, rgba(28, 39, 54, 0.96), rgba(22, 30, 42, 0.96));
-      border: 1px solid var(--border-strong);
-      border-radius: 14px;
-      text-decoration: none;
-      color: inherit;
-      transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
-    }
-
-    .featured:hover {
-      transform: translateY(-2px);
-      border-color: var(--vit);
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
-    }
-
-    .featured-body {
-      flex: 1 1 360px;
-    }
-
-    .badge-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
+      gap: 6px 12px;
       margin-bottom: 8px;
     }
 
-    .badge {
-      display: inline-block;
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      padding: 3px 8px;
-      border-radius: 999px;
-      background: rgba(108, 197, 81, 0.16);
-      color: var(--vit);
-      border: 1px solid rgba(108, 197, 81, 0.35);
-    }
-
-    .badge.version {
-      background: rgba(56, 189, 248, 0.14);
-      color: var(--atmo);
-      border-color: rgba(56, 189, 248, 0.32);
-    }
-
-    .featured h3 {
-      margin: 0 0 6px;
-      font-size: 20px;
-    }
-
-    .featured p {
+    .concept-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
       margin: 0;
+      font-size: 19px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      line-height: 1.25;
+    }
+
+    .concept-mark {
+      width: 18px;
+      height: 18px;
+      flex: none;
+      color: var(--muted);
+      transform: translateY(1px);
+    }
+
+    .concept-tag {
+      font-size: 13px;
+      color: var(--dim);
+    }
+
+    .concept-tag::before {
+      content: "/";
+      margin-right: 12px;
+      color: var(--border-strong);
+    }
+
+    .concept-desc {
+      margin: 0 0 14px;
       color: var(--muted);
       font-size: 14px;
+      max-width: 62ch;
     }
 
-    .cta {
+    .latest-note {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      font-size: 13px;
+      line-height: 1.45;
+      color: var(--muted);
+    }
+
+    .ver-tag {
+      display: inline-block;
+      flex: none;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1;
+      padding: 4px 6px;
+      border-radius: 3px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--muted);
+      letter-spacing: 0.02em;
+    }
+
+    .ver-tag.is-latest {
+      border-color: rgba(217, 119, 69, 0.45);
+      color: var(--accent);
+    }
+
+    .latest-text {
+      min-width: 0;
+    }
+
+    .latest-title {
+      color: var(--text);
+      font-weight: 550;
+    }
+
+    .latest-title::after {
+      content: " — ";
+      color: var(--dim);
+      font-weight: 400;
+    }
+
+    .concept-cta {
+      grid-column: 3;
+      padding-top: 2px;
+    }
+
+    .play-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 9px 15px;
+      border-radius: 5px;
+      background: var(--text);
+      color: var(--bg);
+      font-size: 13px;
+      font-weight: 600;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: background-color 0.14s ease, color 0.14s ease;
+    }
+
+    .play-btn:hover {
+      background: var(--accent);
+      color: var(--bg);
+    }
+
+    .archive {
+      margin-top: 14px;
+    }
+
+    .archive summary {
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      padding: 11px 18px;
-      border-radius: 10px;
-      background: var(--vit);
-      color: #0d1610;
-      font-weight: 700;
-      font-size: 14px;
-      white-space: nowrap;
-    }
-
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-      gap: 14px;
-    }
-
-    .card {
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      padding: 18px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      text-decoration: none;
-      color: inherit;
-      transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
-    }
-
-    .card:hover {
-      transform: translateY(-2px);
-      background: var(--surface-hover);
-      border-color: var(--atmo);
-    }
-
-    .card h3 {
-      margin: 8px 0 6px;
-      font-size: 16px;
-    }
-
-    .card p {
-      margin: 0 0 14px;
+      cursor: pointer;
+      list-style: none;
+      font-size: 12.5px;
       color: var(--muted);
-      font-size: 13px;
+      padding: 4px 0;
+      user-select: none;
+      transition: color 0.14s ease;
     }
 
-    .card-link {
+    .archive summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .archive summary:hover {
+      color: var(--text);
+    }
+
+    .chevron {
+      width: 12px;
+      height: 12px;
+      flex: none;
+      color: var(--dim);
+      transition: transform 0.15s ease, color 0.15s ease;
+    }
+
+    .archive[open] .chevron {
+      transform: rotate(90deg);
+      color: var(--accent);
+    }
+
+    .archive-versions {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--dim);
+    }
+
+    .archive-list {
+      margin-top: 8px;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      background: var(--surface);
+      overflow: hidden;
+    }
+
+    .archive-row {
+      display: grid;
+      grid-template-columns: 34px 1fr auto;
+      gap: 6px 12px;
+      align-items: baseline;
+      padding: 10px 14px;
+      text-decoration: none;
+      border-top: 1px solid var(--border);
+      transition: background-color 0.12s ease;
+    }
+
+    .archive-row:first-child {
+      border-top: none;
+    }
+
+    .archive-row:hover {
+      background: var(--surface-hover);
+    }
+
+    .archive-row:hover .archive-open {
+      color: var(--accent);
+    }
+
+    .archive-info {
+      min-width: 0;
       font-size: 13px;
-      font-weight: 600;
-      color: var(--atmo);
+      color: var(--muted);
+    }
+
+    .archive-title {
+      color: var(--text);
+      font-weight: 500;
+    }
+
+    .archive-title::after {
+      content: " — ";
+      color: var(--dim);
+      font-weight: 400;
+    }
+
+    .archive-open {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--dim);
+      white-space: nowrap;
+      transition: color 0.12s ease;
     }
 
     footer {
-      margin-top: 48px;
-      padding-top: 18px;
-      border-top: 1px solid var(--border);
-      color: var(--muted);
-      font-size: 13px;
+      margin-top: 32px;
+      color: var(--dim);
+      font-size: 12.5px;
+      font-family: var(--mono);
+    }
+
+    @media (max-width: 639px) {
+      .wrap {
+        padding: 36px 18px 56px;
+      }
+
+      .concept {
+        grid-template-columns: 1fr;
+        gap: 10px;
+        padding: 24px 0;
+      }
+
+      .concept-index {
+        grid-column: 1;
+        padding-top: 0;
+      }
+
+      .concept-main {
+        grid-column: 1;
+      }
+
+      .concept-tag::before {
+        display: none;
+      }
+
+      .concept-cta {
+        grid-column: 1;
+        padding-top: 4px;
+      }
+
+      .archive-row {
+        grid-template-columns: 34px 1fr;
+      }
+
+      .archive-open {
+        grid-column: 2;
+        font-size: 11.5px;
+      }
     }
   </style>
 </head>
 <body>
-  <main class="wrap">
-    <header>
-      <span class="eyebrow">Playable Web Prototypes</span>
-      <h1>Planet Lab</h1>
-      <p class="subtitle">
-        Standalone browser prototypes exploring planet-terraforming mechanics. Click any build to play directly in the browser.
-      </p>
+  <div class="wrap">
+    <header class="site-header">
+      <div>
+        <h1>Planet Lab</h1>
+        <p class="subtitle">Standalone browser prototypes exploring planet-terraforming mechanics.</p>
+      </div>
+      <div class="header-meta">2 concepts · 8 builds</div>
     </header>
 
-    <section class="concept" aria-labelledby="concept-hexaform">
-      <div class="concept-header">
-        <h2 class="concept-title" id="concept-hexaform">
-          <img src="./favicon.svg" alt="" />
-          HEXAFORM
-        </h2>
-        <span class="subtitle">Pure 2→1 Hex-Grid Merge × Staged Planet Terraforming</span>
-      </div>
-      <p class="concept-desc">
-        Terraform a barren hex frontier from scratch by merging resources directly on the board, powering fixed planetary stations, thawing glacier and dust zones, and landing the Colony Ship.
-      </p>
+    <main class="projects">
+      <section class="concept" aria-labelledby="concept-hexaform">
+        <span class="concept-index" aria-hidden="true">01</span>
 
-      <a class="featured" href="./prototypes/hexaform/v4.html">
-        <div class="featured-body">
-          <div class="badge-row">
-            <span class="badge">Latest</span>
-            <span class="badge version">v4</span>
+        <div class="concept-main">
+          <div class="concept-head">
+            <h2 class="concept-title" id="concept-hexaform">
+              <svg class="concept-mark" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <polygon points="10,2 17,6 17,14 10,18 3,14 3,6" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
+                <circle cx="10" cy="10" r="2.2" stroke="currentColor" stroke-width="1.4" />
+              </svg>
+              Hexaform
+            </h2>
+            <span class="concept-tag">Pure 2→1 Hex-Grid Merge × Staged Planet Terraforming</span>
           </div>
-          <h3>Staged Terraforming &amp; Colony Finale</h3>
-          <p>
-            6 phased zones, fixed Warmth &amp; Atmo stations, staged Algae → Mushroom → Forest/Oasis ecology, Rover task queueing with 4× Extractor Assist, and the Colony Ship finale.
+
+          <p class="concept-desc">
+            Terraform a barren hex frontier from scratch by merging resources directly on the board, powering fixed planetary stations, thawing glacier and dust zones, and landing the Colony Ship.
           </p>
+
+          <div class="latest-note">
+            <span class="ver-tag is-latest">v4</span>
+            <span class="latest-text">
+              <span class="latest-title">Staged Terraforming &amp; Colony Finale</span>6 phased zones, fixed Warmth &amp; Atmo stations, staged Algae → Mushroom → Forest/Oasis ecology, Rover task queueing with 4× Extractor Assist, and the Colony Ship finale.
+            </span>
+          </div>
+
+          <details class="archive">
+            <summary>
+              <svg class="chevron" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+                <path d="M4.25 2.5L7.75 6L4.25 9.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              <span>Earlier builds (3)</span>
+              <span class="archive-versions">v3, v2, v1</span>
+            </summary>
+
+            <div class="archive-list">
+              <a class="archive-row" href="./prototypes/hexaform/v3.html">
+                <span class="ver-tag">v3</span>
+                <span class="archive-info">
+                  <span class="archive-title">Cross-Biome Ecology</span>Earlier iteration testing multi-biome ecological chains and broader frontier expansion.
+                </span>
+                <span class="archive-open">Open →</span>
+              </a>
+              <a class="archive-row" href="./prototypes/hexaform/v2.html">
+                <span class="ver-tag">v2</span>
+                <span class="archive-info">
+                  <span class="archive-title">2→1 Merge &amp; Rover Operator</span>Pivot to pure 2→1 on-board merging with an active Rover operator loop.
+                </span>
+                <span class="archive-open">Open →</span>
+              </a>
+              <a class="archive-row" href="./prototypes/hexaform/v1.html">
+                <span class="ver-tag">v1</span>
+                <span class="archive-info">
+                  <span class="archive-title">Initial Greybox</span>First playable hex-grid terraforming greybox prototype.
+                </span>
+                <span class="archive-open">Open →</span>
+              </a>
+            </div>
+          </details>
         </div>
-        <span class="cta">Play v4 →</span>
-      </a>
 
-      <div class="grid">
-        <a class="card" href="./prototypes/hexaform/v3.html">
-          <div>
-            <span class="badge version">v3</span>
-            <h3>Cross-Biome Ecology</h3>
-            <p>Earlier iteration testing multi-biome ecological chains and broader frontier expansion.</p>
+        <div class="concept-cta">
+          <a class="play-btn" href="./prototypes/hexaform/v4.html">Play v4 →</a>
+        </div>
+      </section>
+
+      <section class="concept" aria-labelledby="concept-ppc">
+        <span class="concept-index" aria-hidden="true">02</span>
+
+        <div class="concept-main">
+          <div class="concept-head">
+            <h2 class="concept-title" id="concept-ppc">
+              <svg class="concept-mark" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <circle cx="10" cy="10" r="5.2" stroke="currentColor" stroke-width="1.5" />
+                <ellipse cx="10" cy="10" rx="8.5" ry="2.8" transform="rotate(-24 10 10)" stroke="currentColor" stroke-width="1.35" />
+              </svg>
+              Pocket Planet Crafter
+            </h2>
+            <span class="concept-tag">2D Top-Down Planet Crafter Greybox</span>
           </div>
-          <span class="card-link">Open v3 →</span>
-        </a>
 
-        <a class="card" href="./prototypes/hexaform/v2.html">
-          <div>
-            <span class="badge version">v2</span>
-            <h3>2→1 Merge &amp; Rover Operator</h3>
-            <p>Pivot to pure 2→1 on-board merging with an active Rover operator loop.</p>
-          </div>
-          <span class="card-link">Open v2 →</span>
-        </a>
-
-        <a class="card" href="./prototypes/hexaform/v1.html">
-          <div>
-            <span class="badge version">v1</span>
-            <h3>Initial Greybox</h3>
-            <p>First playable hex-grid terraforming greybox prototype.</p>
-          </div>
-          <span class="card-link">Open v1 →</span>
-        </a>
-      </div>
-    </section>
-
-    <section class="concept" aria-labelledby="concept-ppc">
-      <div class="concept-header">
-        <h2 class="concept-title" id="concept-ppc">
-          <img src="./favicon.svg" alt="" />
-          POCKET PLANET CRAFTER
-        </h2>
-        <span class="subtitle">2D Top-Down Planet Crafter Greybox</span>
-      </div>
-      <p class="concept-desc">
-        Pilot a lone astronaut across a barren world: mine ore, salvage wrecks, craft machines, and raise Heat, Pressure, Oxygen and Biomass to bring the planet to life.
-      </p>
-
-      <a class="featured" href="./prototypes/pocket-planet-crafter/v4.html">
-        <div class="featured-body">
-          <div class="badge-row">
-            <span class="badge">Latest</span>
-            <span class="badge version">v4</span>
-          </div>
-          <h3>Fog of War &amp; HUD Overhaul</h3>
-          <p>
-            Larger 140×100 map with fog of war, top/bottom HUD with large blinking vitals, base-only crafting panel, shared storage capacity, and tuned survival drain.
+          <p class="concept-desc">
+            Pilot a lone astronaut across a barren world: mine ore, salvage wrecks, craft machines, and raise Heat, Pressure, Oxygen and Biomass to bring the planet to life.
           </p>
+
+          <div class="latest-note">
+            <span class="ver-tag is-latest">v4</span>
+            <span class="latest-text">
+              <span class="latest-title">Fog of War &amp; HUD Overhaul</span>Larger 140×100 map with fog of war, top/bottom HUD with large blinking vitals, base-only crafting panel, shared storage capacity, and tuned survival drain.
+            </span>
+          </div>
+
+          <details class="archive">
+            <summary>
+              <svg class="chevron" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+                <path d="M4.25 2.5L7.75 6L4.25 9.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              <span>Earlier builds (3)</span>
+              <span class="archive-versions">v3, v2, v1</span>
+            </summary>
+
+            <div class="archive-list">
+              <a class="archive-row" href="./prototypes/pocket-planet-crafter/v3.html">
+                <span class="ver-tag">v3</span>
+                <span class="archive-info">
+                  <span class="archive-title">Base Storage &amp; Hauling</span>Craft only at base, limited storage, machines in cargo, and constant water/food drain.
+                </span>
+                <span class="archive-open">Open →</span>
+              </a>
+              <a class="archive-row" href="./prototypes/pocket-planet-crafter/v2.html">
+                <span class="ver-tag">v2</span>
+                <span class="archive-info">
+                  <span class="archive-title">Survival &amp; Slow Progression</span>Oxygen, water and food meters, craftable supplies, and blueprints from wrecks.
+                </span>
+                <span class="archive-open">Open →</span>
+              </a>
+              <a class="archive-row" href="./prototypes/pocket-planet-crafter/v1.html">
+                <span class="ver-tag">v1</span>
+                <span class="archive-info">
+                  <span class="archive-title">Core Loop Greybox</span>First pass: mining, crafting, machine placement and terraform stats.
+                </span>
+                <span class="archive-open">Open →</span>
+              </a>
+            </div>
+          </details>
         </div>
-        <span class="cta">Play v4 →</span>
-      </a>
 
-      <div class="grid">
-        <a class="card" href="./prototypes/pocket-planet-crafter/v3.html">
-          <div>
-            <span class="badge version">v3</span>
-            <h3>Base Storage &amp; Hauling</h3>
-            <p>Craft only at base, limited storage, machines in cargo, and constant water/food drain.</p>
-          </div>
-          <span class="card-link">Open v3 →</span>
-        </a>
+        <div class="concept-cta">
+          <a class="play-btn" href="./prototypes/pocket-planet-crafter/v4.html">Play v4 →</a>
+        </div>
+      </section>
 
-        <a class="card" href="./prototypes/pocket-planet-crafter/v2.html">
-          <div>
-            <span class="badge version">v2</span>
-            <h3>Survival &amp; Slow Progression</h3>
-            <p>Oxygen, water and food meters, craftable supplies, and blueprints from wrecks.</p>
-          </div>
-          <span class="card-link">Open v2 →</span>
-        </a>
-
-        <a class="card" href="./prototypes/pocket-planet-crafter/v1.html">
-          <div>
-            <span class="badge version">v1</span>
-            <h3>Core Loop Greybox</h3>
-            <p>First pass: mining, crafting, machine placement and terraform stats.</p>
-          </div>
-          <span class="card-link">Open v1 →</span>
-        </a>
-      </div>
-    </section>
-
-    <!--
-      To publish prototypes for another concept, duplicate the <section class="concept"> block above
-      and link to ./prototypes/<concept-slug>/v1.html (relative paths only).
-    -->
+      <!--
+        To add a 3rd or 4th concept:
+        1. Duplicate a <section class="concept"> block above and increment .concept-index (03, 04, ...).
+        2. Update the id / aria-labelledby, inline SVG mark, links (relative ./prototypes/<concept-slug>/v1.html paths only),
+           and earlier-builds list (omit <details class="archive"> when there is only a single build).
+        3. Update the concept and build counts in .header-meta.
+      -->
+    </main>
 
     <footer>
       Desktop mouse &amp; keyboard recommended · Single-file HTML prototypes
     </footer>
-  </main>
+  </div>
 </body>
 </html>
