@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Pocket Planet Crafter — v4 (fog of war + HUD rework)</title>
+<style>
+  :root{--bg:#11161e;--panel:rgba(18,24,34,.92);--border:#2c3849;--text:#eaf0f7;--muted:#96a5b8;
+    --heat:#f26a36;--press:#b69cff;--oxy:#38bdf8;--bio:#6cc551;--gold:#ffd166}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--text);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:13px;user-select:none}
+  canvas#game{position:fixed;inset:0;display:block;cursor:crosshair}
+  .panel{position:fixed;background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:8px 12px;backdrop-filter:blur(4px)}
+
+  /* top: title + terraform stats */
+  #titleTag{top:8px;left:8px;width:176px;padding:8px 10px}
+  #titleTag h1{margin:0 0 6px;font-size:12px;letter-spacing:.06em;line-height:1.25}
+  #titleTag button{width:100%;font-size:12px;padding:3px 6px}
+  #top{top:8px;left:192px;right:8px}
+  #statRows{display:flex;gap:16px}
+  .stat{flex:1;min-width:0}
+  .stat .row{display:flex;justify-content:space-between;font-weight:700;font-size:13px}
+  .stat .rate{color:var(--muted);font-weight:400;font-size:12px}
+  .bar{height:10px;background:#0b0f15;border-radius:5px;overflow:hidden;border:1px solid #243041;margin-top:3px}
+  .bar>div{height:100%;width:0}
+  .stat .next{font-size:11px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  /* bottom: survival vitals (large) */
+  #vitals{bottom:10px;left:226px;right:336px;display:flex;gap:10px;padding:8px 10px}
+  .vit{position:relative;height:38px;flex:1;background:#0b0f15;border:2px solid #2a384c;border-radius:8px;overflow:hidden}
+  .vfill{position:absolute;top:0;bottom:0;left:0;width:0;transition:width .1s linear}
+  .vtxt{position:relative;display:flex;justify-content:space-between;padding:0 10px;line-height:34px;font-weight:800;font-size:15px;letter-spacing:.04em;text-shadow:0 1px 3px #000}
+  .vit.low{border-color:#ff4a4a;animation:blink .7s infinite}
+  .vit.low .vfill{background:#e83c3c!important}
+  @keyframes blink{50%{box-shadow:0 0 16px #f44}}
+
+  /* bottom-right: cargo */
+  #cargoBox{bottom:10px;right:10px;width:316px}
+  .boxhead{display:flex;justify-content:space-between;font-weight:700;font-size:13px}
+  .chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+  .chip{display:inline-flex;align-items:center;gap:4px;background:#0b0f15;border:1px solid #243041;border-radius:6px;padding:2px 7px;font-size:12px}
+  .chip.drop{cursor:pointer}
+  .chip.drop:hover{border-color:#ff8a7a;background:#1e161a}
+  .subhint{font-size:10.5px;color:var(--muted);font-weight:400;text-transform:none;letter-spacing:0}
+  .chip i,.cost i{width:9px;height:9px;border-radius:2px;display:inline-block}
+  .lbl{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+  .empty{color:var(--muted);font-size:12px}
+
+  /* base panel (only at base) */
+  #craft{top:84px;right:10px;width:316px;max-height:calc(100vh - 250px);display:flex;flex-direction:column}
+  #craft.hidden{display:none}
+  #craft h2{margin:0 0 4px;font-size:14px;letter-spacing:.08em}
+  .tabs{display:flex;gap:6px;margin:8px 0}
+  .tabs button{flex:1}
+  button{font:inherit;color:var(--text);background:#1b2535;border:1px solid #33435a;border-radius:7px;padding:5px 8px;cursor:pointer}
+  button:hover:not(:disabled){border-color:var(--oxy);background:#22304a}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  button.on{background:#27405f;border-color:var(--oxy)}
+  #craftList{overflow:auto;flex:1;padding-right:2px}
+  .rec{border:1px solid #243041;border-radius:8px;padding:7px 8px;margin-bottom:6px;background:#0f151e}
+  .rec.locked{opacity:.55}
+  .rec .top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .rec .name{font-weight:700}
+  .rec .desc{color:var(--muted);font-size:11.5px;margin:2px 0 4px}
+  .cost{display:inline-flex;align-items:center;gap:4px;margin-right:8px;font-size:11.5px}
+  .cost.no{color:#ff8a7a}.cost.ok{color:#cfe7d0}
+
+  #toolbar{bottom:62px;left:50%;transform:translateX(-50%);display:flex;gap:6px;align-items:center;padding:6px 8px;margin-bottom:12px}
+  #toolbar .hint{color:var(--muted);font-size:12px;padding:4px 8px}
+  #toolbar button{display:flex;flex-direction:column;align-items:center;min-width:76px;padding:4px 6px}
+  #toolbar .sw{width:16px;height:16px;border-radius:4px;margin-bottom:2px;border:1px solid #fff4}
+  #toolbar .k{font-size:10px;color:var(--muted)}
+  #log{position:fixed;top:92px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none;width:min(520px,38vw)}
+  .toast{background:rgba(10,14,20,.92);border:1px solid var(--border);border-left:3px solid var(--gold);border-radius:8px;padding:6px 12px;text-align:center;animation:fade 5s forwards}
+  .toast.big{border-left-color:var(--bio);font-weight:700}
+  @keyframes fade{0%{opacity:0;transform:translateY(-6px)}6%{opacity:1;transform:none}85%{opacity:1}100%{opacity:0}}
+  #mini{position:fixed;left:10px;bottom:10px;border:1px solid var(--border);border-radius:8px;width:208px;height:149px;image-rendering:pixelated;background:#000}
+  #helpBox{display:none;top:84px;left:8px;width:300px;line-height:1.5;font-size:12px;color:var(--muted)}
+  #helpBox.show{display:block}
+  #helpBox b{color:var(--text)}
+  #win{position:fixed;inset:0;background:rgba(5,10,8,.75);display:none;align-items:center;justify-content:center;z-index:10}
+  #win .card{background:#121b16;border:1px solid var(--bio);border-radius:14px;padding:28px 36px;text-align:center;max-width:460px}
+  #win h2{margin:0 0 8px;color:var(--bio);font-size:24px}
+  #win p{color:var(--muted);margin:0 0 16px;font-size:14px}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<canvas id="mini" width="140" height="100"></canvas>
+
+<div id="titleTag" class="panel">
+  <h1>POCKET PLANET CRAFTER <span style="color:var(--muted);font-weight:400">v4</span></h1>
+  <button id="helpBtn">Controls (H)</button>
+</div>
+<div id="top" class="panel"><div id="statRows"></div></div>
+<div id="helpBox" class="panel">
+  <b>WASD / Arrows</b> move · <b>Hold E / Space</b> or <b>hold click on a node</b> to mine.<br>
+  <b>Oxygen</b> refills at base. <b>Water &amp; Food</b> always drain (slowly at base): eat from storage at base, use <b>supplies in cargo</b> away. Canisters are used only when oxygen is nearly out.<br>
+  <b>Crafting is only available at base</b> and uses both <b>Base Storage and Cargo</b>. Crafted machines ride in your cargo until placed.<br>
+  Click any item chip in <b>Cargo</b> or <b>Base Storage</b> to drop 1 on the ground (<b>Shift+click</b> drops all); click or press <b>E / Space</b> near a dropped item to pick it up.<br>
+  <b>1–9</b> select a machine, <b>click</b> to place, <b>right-click</b> a machine to pick it up, <b>Esc</b> cancels.<br>
+  Unexplored areas are hidden — walk to reveal the map.
+</div>
+
+<div id="craft" class="panel hidden">
+  <h2>BASE</h2>
+  <div class="boxhead"><span class="lbl">Base Storage <span class="subhint">(click to drop)</span></span><span id="storeTxt"></span></div>
+  <div class="bar" style="height:8px;margin-bottom:4px"><div id="storeBar" style="background:#a68b6b"></div></div>
+  <div class="chips" id="storeChips"></div>
+  <div class="tabs">
+    <button id="tabM" class="on">Machines</button>
+    <button id="tabU">Upgrades</button>
+    <button id="tabS">Supplies</button>
+  </div>
+  <div id="craftList"></div>
+</div>
+
+<div id="toolbar" class="panel"></div>
+<div id="log"></div>
+
+<div id="vitals" class="panel">
+  <div class="vit" id="vO2"><div class="vfill" id="o2Bar" style="background:#38bdf8"></div><div class="vtxt"><span>OXYGEN</span><span id="o2Txt"></span></div></div>
+  <div class="vit" id="vW"><div class="vfill" id="wBar" style="background:#5b8cff"></div><div class="vtxt"><span>WATER</span><span id="wTxt"></span></div></div>
+  <div class="vit" id="vF"><div class="vfill" id="fBar" style="background:#d9902f"></div><div class="vtxt"><span>FOOD</span><span id="fTxt"></span></div></div>
+</div>
+
+<div id="cargoBox" class="panel">
+  <div class="boxhead"><span>CARGO <span class="subhint">(click to drop)</span></span><span id="cargoTxt"></span></div>
+  <div class="bar" style="height:12px"><div id="cargoBar" style="background:#ffd166"></div></div>
+  <div class="chips" id="cargoChips"></div>
+</div>
+
+<div id="win"><div class="card">
+  <h2>The planet is alive!</h2>
+  <p>Heat, pressure, oxygen and biomass have all reached 100%. Where there was frozen rock there are now lakes, forests and breathable air.</p>
+  <button id="winBtn">Keep exploring</button>
+</div></div>
+
+<script>
+(() => {
+'use strict';
+/* ============================ CONFIG / DATA ============================ */
+const TS = 32, W = 140, H = 100, BX = 70.5, BY = 50.5;     // tile size, map size, base center (tile units)
+const BASE_R = 3.5;                                      // unload / refill radius
+const RES = {
+  iron:{n:'Iron',c:'#b8c0cc'}, silica:{n:'Silica',c:'#e6d7a8'}, ice:{n:'Ice',c:'#9fe4ff'},
+  cobalt:{n:'Cobalt',c:'#4c7dff'}, titanium:{n:'Titanium',c:'#d6a6ff'}, seeds:{n:'Seeds',c:'#7be26b'},
+  o2can:{n:'O₂ Canister',c:'#5ad0ff'}, water:{n:'Water Bottle',c:'#6fa8ff'}, ration:{n:'Ration',c:'#e0a95a'}
+};
+const STATS = {
+  heat:{n:'Heat',c:'#f26a36',u:'°'}, pressure:{n:'Pressure',c:'#b69cff',u:'%'},
+  oxygen:{n:'Oxygen',c:'#38bdf8',u:'%'}, biomass:{n:'Biomass',c:'#6cc551',u:'%'}
+};
+// next-milestone hints (data-driven; the real logic lives in MILESTONES / recipe unlocks)
+const HINTS = {
+  heat:[[10,'Unlocks Atmo Vent'],[15,'Glacier wall I melts → Zone 2'],[25,'Unlocks Thermal Core'],[40,'Glacier wall II melts → Zone 3'],[100,'Planet warm']],
+  pressure:[[15,'Unlocks O₂ Generator'],[20,'Lakes begin (needs Heat 25)'],[25,'Unlocks Compressor'],[100,'Full atmosphere']],
+  oxygen:[[15,'Unlocks Algae Farm'],[25,'Unlocks O₂ Tower'],[50,'Thin air: suit drains slower'],[100,'Fully breathable']],
+  biomass:[[20,'Seed pods bloom · Unlocks Tree Planter'],[40,'Forests spread'],[100,'Planet alive']]
+};
+const MACHINES = [
+  {id:'storage',name:'Storage Container',stat:'storage',rate:0,cost:{iron:8,silica:4},unlock:null,color:'#a68b6b',tier:1},
+  {id:'heater',name:'Heater',stat:'heat',rate:.01,cost:{iron:4,silica:2},unlock:null,color:'#ff7a3a',tier:1},
+  {id:'heater2',name:'Thermal Core',stat:'heat',rate:.035,cost:{iron:6,cobalt:4,titanium:2},unlock:{stat:'heat',v:25},bp:'heater2',color:'#ff9a3a',tier:2},
+  {id:'vent',name:'Atmo Vent',stat:'pressure',rate:.01,cost:{iron:5,silica:3},unlock:{stat:'heat',v:10},needs:{stat:'heat',v:10},color:'#b69cff',tier:1},
+  {id:'comp',name:'Compressor',stat:'pressure',rate:.035,cost:{iron:6,cobalt:4,titanium:2},unlock:{stat:'pressure',v:25},bp:'comp',color:'#c9b6ff',tier:2},
+  {id:'o2gen',name:'O₂ Generator',stat:'oxygen',rate:.01,cost:{silica:4,ice:3,cobalt:2},unlock:{stat:'pressure',v:15},color:'#38bdf8',tier:1,needs:{stat:'pressure',v:15}},
+  {id:'o2tower',name:'O₂ Tower',stat:'oxygen',rate:.035,cost:{silica:4,ice:4,titanium:3},unlock:{stat:'oxygen',v:25},bp:'o2tower',color:'#7fd8ff',tier:2,needs:{stat:'pressure',v:15}},
+  {id:'algae',name:'Algae Farm',stat:'biomass',rate:.01,cost:{ice:3,seeds:1,silica:2},unlock:{stat:'oxygen',v:15},color:'#6cc551',tier:1,needs:{stat:'oxygen',v:10}},
+  {id:'tree',name:'Tree Planter',stat:'biomass',rate:.035,cost:{ice:3,seeds:2,titanium:4},unlock:{stat:'biomass',v:20},bp:'tree',color:'#3fae4a',tier:2,needs:{stat:'oxygen',v:10}}
+];
+const MBY = Object.fromEntries(MACHINES.map(m=>[m.id,m]));
+const UPGRADES = [
+  {id:'pack',name:'Backpack',vals:[10,16,24,36],unit:'cargo',levels:[{cost:{iron:6,silica:3},bp:'pack1'},{cost:{iron:10,cobalt:4},bp:'pack2'},{cost:{titanium:5,cobalt:6},stat:{s:'oxygen',v:40}}]},
+  {id:'tank',name:'Oxygen Tank',vals:[45,70,100,150],unit:'O₂',levels:[{cost:{silica:4,ice:2},bp:'tank1'},{cost:{silica:6,ice:4,cobalt:2},bp:'tank2'},{cost:{ice:6,cobalt:4,titanium:3},stat:{s:'pressure',v:50}}]},
+  {id:'laser',name:'Mining Laser',vals:[1,1.7,2.6,4],unit:'×speed',levels:[{cost:{iron:5,silica:2},bp:'laser1'},{cost:{iron:6,cobalt:3},bp:'laser2'},{cost:{cobalt:5,titanium:3},stat:{s:'heat',v:70}}]},
+  {id:'boots',name:'Thrusters',vals:[4.2,5,5.8,6.8],unit:'tiles/s',levels:[{cost:{iron:6,silica:3},bp:'boots1'},{cost:{iron:8,cobalt:3},stat:{s:'pressure',v:30}},{cost:{titanium:4,cobalt:4},stat:{s:'oxygen',v:60}}]},
+  {id:'recycler',name:'Water/Food Recycler',vals:[1,.75,.55,.35],unit:'× water/food drain',levels:[{cost:{iron:5,silica:4,ice:2},bp:'recycler1'},{cost:{silica:6,cobalt:3,ice:4},stat:{s:'biomass',v:25}},{cost:{cobalt:5,titanium:3,ice:6},stat:{s:'biomass',v:60}}]}
+];
+const BPS = {pack1:'Backpack Mk I',pack2:'Backpack Mk II',tank1:'O₂ Tank Mk I',tank2:'O₂ Tank Mk II',laser1:'Mining Laser Mk I',laser2:'Mining Laser Mk II',boots1:'Thrusters Mk I',recycler1:'Recycler Mk I',heater2:'Thermal Core',comp:'Compressor',o2tower:'O₂ Tower',tree:'Tree Planter'};
+const BP_BY_RING = [['pack1','tank1'],['laser1','boots1','recycler1','heater2','pack2'],['tank2','comp','o2tower','tree','laser2']];
+const SUPREC = [{id:'o2can',cost:{silica:2,iron:1},desc:'Restores 25 Oxygen'},{id:'water',cost:{ice:2},desc:'Restores 30 Water'},{id:'ration',cost:{silica:2,ice:1},desc:'Restores 30 Food'}];
+const MINE = {iron:{amt:6,t:.9,respawn:900},silica:{amt:5,t:.9,respawn:900},ice:{amt:4,t:1.1,respawn:900},
+  cobalt:{amt:4,t:1.3,respawn:1500},titanium:{amt:3,t:1.7,respawn:1500},pod:{amt:3,t:.8,respawn:600},wreck:{amt:1,t:1.4,respawn:-1}};
+const WRECK_LOOT = [ {iron:3,silica:2,seeds:1}, {cobalt:2,ice:2,seeds:2,o2can:1}, {titanium:2,cobalt:2,seeds:2,water:1} ];
+
+/* ============================ HELPERS ============================ */
+const $ = id => document.getElementById(id);
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function hash(ix,iy,s){let h=Math.imul(ix,374761393)+Math.imul(iy,668265263)+Math.imul(s,1442695041)|0;h=Math.imul(h^(h>>>13),1274126177);h^=h>>>16;return(h>>>0)/4294967296}
+function vnoise(x,y,s){const x0=Math.floor(x),y0=Math.floor(y),fx=x-x0,fy=y-y0,u=fx*fx*(3-2*fx),v=fy*fy*(3-2*fy);
+  const a=hash(x0,y0,s),b=hash(x0+1,y0,s),c=hash(x0,y0+1,s),d=hash(x0+1,y0+1,s);return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v}
+const fbm=(x,y,f,s)=>vnoise(x*f,y*f,s)*.65+vnoise(x*f*2.3,y*f*2.3,s+1)*.35;
+const bdist = (x,y) => Math.hypot(x-BX,(y-BY)*1.3);   // elliptical distance from base used for zones
+
+/* ============================ STATE ============================ */
+const S = {heat:0,pressure:0,oxygen:0,biomass:0};
+const rates = {heat:0,pressure:0,oxygen:0,biomass:0};
+const storage = {iron:8,silica:6,ice:2,cobalt:0,titanium:0,seeds:0,o2can:0,water:2,ration:2};
+const blueprints = new Set();
+const SUPPLY = {o2can:{meter:'o2',amt:25,thr:()=>6,max:()=>maxO2()},water:{meter:'water',amt:30,max:()=>60},ration:{meter:'food',amt:30,max:()=>60}};
+const cargo = {iron:0,silica:0,ice:0,cobalt:0,titanium:0,seeds:0,o2can:1,water:1,ration:1};
+const inv = {};                   // crafted machines waiting to be placed
+const lvl = {pack:0,tank:0,laser:0,boots:0,recycler:0};
+const unlocked = new Set();
+const fired = new Set();
+const machines = new Map();       // "x,y" -> {id,x,y}
+let melt1 = false, melt2 = false, waterLevel = 0, won = false, time = 0;
+const player = {x:BX,y:BY+2,fx:0,fy:1,o2:45,water:60,food:60};
+const maxO2 = () => UPGRADES[1].vals[lvl.tank];
+const cargoCap = () => UPGRADES[0].vals[lvl.pack];
+const mineMult = () => UPGRADES[2].vals[lvl.laser];
+const speedVal = () => UPGRADES[3].vals[lvl.boots];
+const total = o => Object.values(o).reduce((a,b)=>a+b,0);
+player.o2 = maxO2();
+
+/* ============================ WORLD GEN ============================ */
+const solid = new Uint8Array(W*H), wn = new Float32Array(W*H), gn = new Float32Array(W*H), hv = new Float32Array(W*H);
+for (let y=0;y<H;y++) for (let x=0;x<W;x++){
+  const i=y*W+x, d=bdist(x+.5,y+.5);
+  hv[i]=hash(x,y,7); wn[i]=fbm(x,y,.11,11); gn[i]=vnoise(x*.16,y*.16,23)*.6+hash(x,y,5)*.4;
+  if (x<1||y<1||x>=W-1||y>=H-1) solid[i]=4;
+  else if (d>=22&&d<23.5) solid[i]=2;
+  else if (d>=42&&d<43.5) solid[i]=3;
+  else if (d>6 && fbm(x,y,.23,31)>.67) solid[i]=1;
+}
+const nodes = [];
+const seen = new Uint8Array(W*H); let lastRev = -1, miniImg = null, miniT = 0;
+function reveal(px,py,r){ const cx=Math.floor(px), cy=Math.floor(py), k=cy*W+cx; if(k===lastRev&&r===9) return; lastRev=k; miniT=0;
+  for(let y=Math.max(0,cy-r);y<=Math.min(H-1,cy+r);y++) for(let x=Math.max(0,cx-r);x<=Math.min(W-1,cx+r);x++){
+    if((x-cx)*(x-cx)+(y-cy)*(y-cy)>r*r) continue;
+    const d=bdist(x+.5,y+.5); if((!melt1&&d>=23.5)||(!melt2&&d>=43.5)) continue;
+    seen[y*W+x]=1;
+  }
+}
+reveal(BX,BY,11);
+function scatter(type,n,d0,d1,extra){
+  let tries=0; const rng=scatter.rng;
+  while(n>0 && tries++<15000){
+    const x=1+Math.floor(rng()*(W-2)), y=1+Math.floor(rng()*(H-2)), d=bdist(x+.5,y+.5);
+    if(d<d0||d>=d1||solid[y*W+x]) continue;
+    if(nodes.some(o=>Math.hypot(o.x-x,o.y-y)<2.2)) continue;
+    const cfg=MINE[type];
+    const r=rng(); const a=type==='wreck'?1:amtFor(extra,r); nodes.push({type,x,y,amt:a,max:a,respawn:0,ring:extra,hv:r}); n--;
+  }
+}
+scatter.rng = mulberry32(1337);
+function amtFor(ring,r){ return ring===0?(r<.7?1:2):ring===1?(r<.4?1:r<.85?2:3):(r<.2?2:r<.7?3:4); }
+const R1=[5,21.3], R2=[24.5,41.3], R3=[44.5,1e9];
+scatter('iron',40,...R1,0);   scatter('silica',32,...R1,0);   scatter('ice',16,...R1,0);   scatter('pod',8,...R1,0);   scatter('wreck',3,...R1,0);
+scatter('iron',60,...R2,1);   scatter('silica',46,...R2,1);   scatter('ice',32,...R2,1);  scatter('cobalt',44,...R2,1); scatter('pod',10,...R2,1); scatter('wreck',6,...R2,1);
+scatter('titanium',50,...R3,2); scatter('cobalt',36,...R3,2); scatter('silica',32,...R3,2); scatter('ice',28,...R3,2); scatter('iron',28,...R3,2); scatter('pod',12,...R3,2); scatter('wreck',6,...R3,2);
+
+{ const rb=mulberry32(99); BP_BY_RING.forEach((list,ring)=>{ const l=[...list]; nodes.filter(n=>n.type==='wreck'&&n.ring===ring).forEach(w=>{ if(l.length) w.bp=l.splice(Math.floor(rb()*l.length),1)[0]; }); }); }
+function solidAt(tx,ty){
+  if(tx<0||ty<0||tx>=W||ty>=H) return true;
+  const t=solid[ty*W+tx];
+  if(t===2) return !melt1; if(t===3) return !melt2; return t!==0;
+}
+const isWater = (x,y) => waterLevel>0 && wn[y*W+x]<waterLevel && !solid[y*W+x] && bdist(x+.5,y+.5)>5;
+const nodeActive = n => n.amt>0 && !(n.type==='pod' && S.biomass<20);
+
+/* ============================ AUDIO-FREE FEEDBACK ============================ */
+const popups = [];
+function popup(x,y,text,color){ popups.push({x,y,text,color:color||'#fff',t:0}); }
+function toast(msg,big){
+  const d=document.createElement('div'); d.className='toast'+(big?' big':''); d.textContent=msg;
+  $('log').appendChild(d); setTimeout(()=>d.remove(),5000);
+  while($('log').children.length>4) $('log').firstChild.remove();
+}
+
+/* ============================ INPUT ============================ */
+const keys = new Set();
+const mouse = {x:0,y:0,down:false};
+let placing = null, craftTab = 'machines';
+const cv = $('game'), ctx = cv.getContext('2d'); let CW=0, CH=0;
+function resize(){ const dpr=window.devicePixelRatio||1; CW=innerWidth; CH=innerHeight; cv.width=CW*dpr; cv.height=CH*dpr; cv.style.width=CW+'px'; cv.style.height=CH+'px'; ctx.setTransform(dpr,0,0,dpr,0,0); }
+addEventListener('resize',resize); resize();
+addEventListener('keydown',e=>{
+  if(e.repeat&&!['w','a','s','d'].includes(e.key.toLowerCase())) { if(e.code==='Space') e.preventDefault(); return; }
+  const k=e.key.toLowerCase(); keys.add(k); if(e.code==='Space'){keys.add(' ');e.preventDefault();}
+  if(k==='escape') placing=null;
+  if(k==='h') $('helpBox').classList.toggle('show');
+  if(!e.repeat && (k==='e'||e.code==='Space')){
+    let best=null, bd=1e9;
+    for(const d of drops){ const dist=Math.hypot(d.x-player.x,d.y-player.y); if(dist<2.2&&dist<bd){bd=dist;best=d;} }
+    if(best) pickupDrop(best);
+  }
+  if(/^[1-9]$/.test(k)){ const av=availableMachines(); const m=av[+k-1]; if(m) placing = placing===m.id?null:m.id; renderToolbar(); }
+});
+addEventListener('keyup',e=>{ keys.delete(e.key.toLowerCase()); if(e.code==='Space') keys.delete(' '); });
+addEventListener('blur',()=>{keys.clear();mouse.down=false;});
+cv.addEventListener('mousemove',e=>{mouse.x=e.clientX;mouse.y=e.clientY;});
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+cv.addEventListener('mousedown',e=>{
+  mouse.x=e.clientX; mouse.y=e.clientY;
+  const w=screenToTile(mouse.x,mouse.y);
+  if(e.button===2){
+    if(placing){ placing=null; renderToolbar(); return; }
+    const key=Math.floor(w.x)+','+Math.floor(w.y), m=machines.get(key);
+    if(m){ if(!roomFor(MBY[m.id])){ popup(m.x+.5,m.y,'Cargo full','#f88'); return; } machines.delete(key); inv[m.id]=(inv[m.id]||0)+1; popup(m.x+.5,m.y,'Picked up','#cfe'); craftDirty=true; renderToolbar(); }
+    return;
+  }
+  if(placing){ tryPlace(w); return; }
+  for(const d of drops){
+    const tx=clamp(Math.floor(d.x),0,W-1), ty=clamp(Math.floor(d.y),0,H-1);
+    if(seen[ty*W+tx] && Math.hypot(d.x-w.x,d.y-w.y)<.75 && Math.hypot(d.x-player.x,d.y-player.y)<=3.5){ pickupDrop(d); return; }
+  }
+  mouse.down=true;
+});
+addEventListener('mouseup',()=>{mouse.down=false;});
+const cam = {x:BX,y:BY};
+function screenToTile(sx,sy){ return {x:cam.x+(sx-CW/2)/TS, y:cam.y+(sy-CH/2)/TS}; }
+
+/* ============================ CRAFTING / UI ============================ */
+const isUnlocked = r => (!r.unlock||S[r.unlock.stat]>=r.unlock.v) && (!r.bp||blueprints.has(r.bp));
+function levelOk(l){ return !!l && (!l.bp||blueprints.has(l.bp)) && (!l.stat||S[l.stat.s]>=l.stat.v); }
+function lockText(r){ const p=[]; if(r.bp&&!blueprints.has(r.bp)) p.push('Blueprint: '+BPS[r.bp]+' (from wrecks)'); const st=r.unlock||(r.stat&&{stat:r.stat.s,v:r.stat.v}); if(st&&S[st.stat]<st.v) p.push(STATS[st.stat].n+' '+st.v); return `<span class="cost no">Needs ${p.join(' + ')}</span>`; }
+function machineCost(m){ const n=machines.size?[...machines.values()].filter(x=>x.id===m.id).length+(inv[m.id]||0):(inv[m.id]||0); const mult=1+.12*n; return Object.fromEntries(Object.entries(m.cost).map(([k,v])=>[k,Math.ceil(v*mult)])); }
+let atBaseNow=false, lastSig='', lastCargoHtml='', lastStoreHtml='';
+const drops=[];
+const cargoUsed=()=>total(cargo)+MACHINES.reduce((a,m)=>a+(inv[m.id]||0)*m.tier,0);
+const roomFor=m=>cargoUsed()+m.tier<=cargoCap();
+const storageUsed=()=>total(storage);
+function storageCap(){ let n=0; for(const m of machines.values()) if(m.id==='storage'&&m.active) n++; return 30+20*n; }
+const avail=k=>storage[k]+cargo[k];
+function spend(c){ for(const [k,v] of Object.entries(c)){ const fc=Math.min(cargo[k],v); cargo[k]-=fc; storage[k]-=(v-fc); } }
+function unloadCargo(silent){
+  if(storageUsed()<storageCap() && Object.keys(cargo).some(k=>cargo[k]>0&&!SUPPLY[k])){
+    const parts=[]; for(const k in cargo) if(cargo[k]>0&&!SUPPLY[k]){ const mv=Math.min(cargo[k],storageCap()-storageUsed()); if(mv<=0) continue; storage[k]+=mv; parts.push(`${mv} ${RES[k].n}`); cargo[k]-=mv; }
+    if(parts.length){ if(!silent) popup(BX,BY-1.2,'Unloaded: '+parts.join(', '),'#ffd166'); craftDirty=true; }
+    if(!silent && Object.keys(cargo).some(k=>cargo[k]>0&&!SUPPLY[k])) popup(BX,BY-2.3,'Storage full — build Storage Containers near base','#f88');
+  }
+}
+function canFitCraft(m,c){
+  let fc=0, fs=0, remOre=0;
+  for(const [k,v] of Object.entries(c)){ const u=Math.min(cargo[k],v); fc+=u; fs+=v-u; }
+  for(const k in cargo) if(!SUPPLY[k]) remOre+=cargo[k]-Math.min(cargo[k],c[k]||0);
+  const sRoom=Math.max(0,storageCap()-storageUsed()+fs);
+  return cargoUsed()-fc-Math.min(remOre,sRoom)+m.tier<=cargoCap();
+}
+function dropItem(src,res,count){
+  const n=Math.min(src[res]||0,count); if(n<=0) return;
+  src[res]-=n;
+  let x=player.x+player.fx*.85, y=player.y+player.fy*.85;
+  if(solidAt(Math.floor(x),Math.floor(y))){ x=player.x; y=player.y; }
+  const ex=drops.find(d=>d.res===res&&Math.hypot(d.x-x,d.y-y)<1.2);
+  if(ex) ex.amt+=n; else drops.push({x,y,res,amt:n});
+  popup(x,y,'Dropped '+n+' '+RES[res].n,RES[res].c);
+  craftDirty=true; updateHud();
+}
+function pickupDrop(d){
+  const room=cargoCap()-cargoUsed(); if(room<=0){ popup(player.x,player.y-.6,'Cargo full','#f88'); return false; }
+  const take=Math.min(d.amt,room);
+  cargo[d.res]+=take; d.amt-=take;
+  if(d.amt<=0){ const i=drops.indexOf(d); if(i>=0) drops.splice(i,1); }
+  popup(d.x,d.y,'+'+take+' '+RES[d.res].n,RES[d.res].c);
+  craftDirty=true; return true;
+}
+function lockSig(){ return MACHINES.map(isUnlocked).join()+UPGRADES.map(u=>levelOk(u.levels[lvl[u.id]])).join()+cargoUsed()+storageUsed()+Object.values(cargo).join()+','+Object.values(storage).join(); }
+function supplyHtml(){ let h=`<div class="desc" style="margin-bottom:6px">Supplies take cargo space and are used automatically when a meter runs low. Pack or stash them here.</div>`;
+  for(const s of SUPREC){ const r=RES[s.id]; h+=`<div class="rec"><div class="top"><span class="name" style="color:${r.c}">${r.n}</span><button data-act="scraft" data-id="${s.id}" ${canAfford(s.cost)&&atBaseNow?'':'disabled'}>Craft</button></div><div class="desc">${s.desc}</div><div>${costHtml(s.cost)}</div><div class="top" style="margin-top:5px"><span class="desc" style="margin:0">Stored ${storage[s.id]} · Carrying ${cargo[s.id]}</span><span><button data-act="take" data-id="${s.id}" ${atBaseNow&&storage[s.id]>0&&cargoUsed()<cargoCap()?'':'disabled'}>Pack +1</button> <button data-act="stash" data-id="${s.id}" ${atBaseNow&&cargo[s.id]>0&&storageUsed()<storageCap()?'':'disabled'}>Stash</button></span></div></div>`; }
+  return h; }
+const canAfford = c => Object.entries(c).every(([k,v])=>avail(k)>=v);
+function costHtml(c){ return Object.entries(c).map(([k,v])=>`<span class="cost ${avail(k)>=v?'ok':'no'}"><i style="background:${RES[k].c}"></i>${v} ${RES[k].n}</span>`).join(''); }
+function availableMachines(){ return MACHINES.filter(m=>(inv[m.id]||0)>0); }
+let craftDirty = true;
+function renderCraft(){
+  const el=$('craftList'); let h='';
+  if(craftTab==='machines'){
+    for(const m of MACHINES){
+      const u=isUnlocked(m), mc=machineCost(m), act=m.needs?`<div class="desc" style="color:#e8c46a">Works when ${STATS[m.needs.stat].n} ≥ ${m.needs.v}</div>`:'';
+      h+=`<div class="rec ${u?'':'locked'}"><div class="top"><span class="name" style="color:${m.color}">${m.name}</span>
+        <button data-act="craft" data-id="${m.id}" ${u&&canAfford(mc)&&atBaseNow&&canFitCraft(m,mc)?'':'disabled'}>${u?'Craft':'Locked'}</button></div>
+        <div class="desc">${m.stat==='storage'?'+20 total base storage (within 9 tiles of base)':'+'+m.rate+' '+STATS[m.stat].n+'/s'} · ${m.tier} cargo slot${m.tier>1?'s':''}${inv[m.id]?` · <b>${inv[m.id]} ready to place</b>`:''}</div>${act}
+        <div>${u?costHtml(mc):lockText(m)}</div></div>`;
+    }
+  } else {
+    if(craftTab==='supplies') h=supplyHtml(); else for(const u of UPGRADES){
+      const L=lvl[u.id], max=L>=u.levels.length, lv=u.levels[L], ok=!max&&levelOk(lv);
+      h+=`<div class="rec"><div class="top"><span class="name">${u.name} <span style="color:var(--muted);font-weight:400">Lv ${L}</span></span>
+        <button data-act="upg" data-id="${u.id}" ${ok&&canAfford(lv.cost)&&atBaseNow?'':'disabled'}>${max?'Max':ok?'Upgrade':'Locked'}</button></div>
+        <div class="desc">${u.vals[L]} ${u.unit}${max?'':` → ${u.vals[L+1]} ${u.unit}`}</div>
+        ${max?'':ok?`<div>${costHtml(lv.cost)}</div>`:`<div>${lockText(lv)}</div>`}</div>`;
+    }
+  }
+  el.innerHTML=h; craftDirty=false;
+}
+$('craftList').addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b||b.disabled) return;
+  const act=b.dataset.act, bid=b.dataset.id;
+  if(act==='scraft'){ const s=SUPREC.find(x=>x.id===bid); if(!canAfford(s.cost)||!atBaseNow) return; spend(s.cost); if(storageUsed()<storageCap()) storage[bid]++; else cargo[bid]++; unloadCargo(true); }
+  else if(act==='take'){ if(!atBaseNow||storage[bid]<=0||cargoUsed()>=cargoCap()) return; storage[bid]--; cargo[bid]++; }
+  else if(act==='stash'){ if(!atBaseNow||cargo[bid]<=0||storageUsed()>=storageCap()) return; cargo[bid]--; storage[bid]++; }
+  else if(act==='craft'){
+    const m=MBY[bid], mc=machineCost(m); if(!canAfford(mc)||!atBaseNow||!canFitCraft(m,mc)) return;
+    spend(mc); unloadCargo(true);
+    inv[m.id]=(inv[m.id]||0)+1; placing=m.id; toast(`${m.name} ready — click the map near you to place it`);
+  } else {
+    const u=UPGRADES.find(x=>x.id===b.dataset.id), c=u.levels[lvl[u.id]].cost; if(!canAfford(c)||!atBaseNow) return;
+    spend(c); unloadCargo(true);
+    lvl[u.id]++; if(u.id==='tank') player.o2=maxO2(); toast(`${u.name} upgraded to level ${lvl[u.id]}`);
+  }
+  craftDirty=true; renderToolbar();
+});
+const setTab=t=>{craftTab=t;$('tabM').className=t==='machines'?'on':'';$('tabU').className=t==='upgrades'?'on':'';$('tabS').className=t==='supplies'?'on':'';craftDirty=true;};
+$('tabM').onclick=()=>setTab('machines');
+$('tabU').onclick=()=>setTab('upgrades'); $('tabS').onclick=()=>setTab('supplies');
+$('helpBtn').onclick=()=>$('helpBox').classList.toggle('show');
+$('winBtn').onclick=()=>{$('win').style.display='none';};
+
+function renderToolbar(){
+  const av=availableMachines(); let h='';
+  $('toolbar').style.display=av.length?'flex':'none';
+  av.forEach((m,i)=>{ h+=`<button data-id="${m.id}" class="${placing===m.id?'on':''}"><span class="sw" style="background:${m.color}"></span>${m.name}<span class="k">×${inv[m.id]} · [${i+1}]</span></button>`; });
+  $('toolbar').innerHTML=h;
+}
+$('toolbar').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; placing = placing===b.dataset.id?null:b.dataset.id; renderToolbar(); });
+
+// build stat rows once
+(function(){ let h=''; for(const k in STATS) h+=`<div class="stat"><div class="row"><span style="color:${STATS[k].c}">${STATS[k].n}</span><span class="rate" id="v_${k}"></span></div><div class="bar"><div id="b_${k}" style="background:${STATS[k].c}"></div></div><div class="next" id="n_${k}"></div></div>`; $('statRows').innerHTML=h; })();
+const chip = (k,v,drop) => `<span class="chip${drop?' drop':''}"${drop?` data-res="${k}" title="Click to drop 1 · Shift+click to drop all"`:''}><i style="background:${RES[k].c}"></i>${RES[k].n} ${v}</span>`;
+function updateHud(){
+  for(const k in STATS){
+    $('v_'+k).textContent = `${S[k].toFixed(1)}${STATS[k].u}  ${rates[k]>0?'+'+rates[k].toFixed(3)+'/s':''}`;
+    $('b_'+k).style.width = S[k]+'%';
+    const nx = HINTS[k].find(h=>h[0]>S[k]); $('n_'+k).textContent = nx?`Next @ ${nx[0]}: ${nx[1]}`:'Maxed';
+  }
+  const mo=maxO2(); $('o2Txt').textContent=`${Math.ceil(player.o2)} / ${mo}`; $('o2Bar').style.width=(player.o2/mo*100)+'%';
+  $('wTxt').textContent=`${Math.ceil(player.water)} / 60`; $('wBar').style.width=(player.water/60*100)+'%';
+  $('fTxt').textContent=`${Math.ceil(player.food)} / 60`; $('fBar').style.width=(player.food/60*100)+'%';
+  $('vO2').classList.toggle('low',player.o2/mo<.3); $('vW').classList.toggle('low',player.water/60<.25); $('vF').classList.toggle('low',player.food/60<.25);
+  const ct=cargoUsed(); $('cargoTxt').textContent=`${ct} / ${cargoCap()}`; $('cargoBar').style.width=Math.min(100,ct/cargoCap()*100)+'%';
+  const ch = MACHINES.filter(m=>inv[m.id]>0).map(m=>`<span class="chip"><i style="background:${m.color}"></i>${m.name} ×${inv[m.id]}</span>`).join('') + Object.keys(RES).filter(k=>cargo[k]>0).map(k=>chip(k,cargo[k],true)).join('') || '<span class="empty">empty</span>';
+  if(ch!==lastCargoHtml){ $('cargoChips').innerHTML=ch; lastCargoHtml=ch; }
+  const su=storageUsed(), sc=storageCap();
+  $('storeTxt').textContent=`${su} / ${sc}`; $('storeBar').style.width=Math.min(100,su/sc*100)+'%';
+  const sh = Object.keys(RES).filter(k=>storage[k]>0).map(k=>chip(k,storage[k],true)).join('') || '<span class="empty">empty</span>';
+  if(sh!==lastStoreHtml){ $('storeChips').innerHTML=sh; lastStoreHtml=sh; }
+}
+$('cargoChips').addEventListener('click',e=>{ const c=e.target.closest('.chip[data-res]'); if(!c) return; const k=c.dataset.res; dropItem(cargo,k,e.shiftKey?cargo[k]:1); });
+$('storeChips').addEventListener('click',e=>{ if(!atBaseNow) return; const c=e.target.closest('.chip[data-res]'); if(!c) return; const k=c.dataset.res; dropItem(storage,k,e.shiftKey?storage[k]:1); });
+
+/* ============================ PLACEMENT ============================ */
+function placeValid(tx,ty){
+  if(solidAt(tx,ty)) return false;
+  if(Math.hypot(tx+.5-player.x,ty+.5-player.y)>7) return false;
+  if(Math.abs(tx+.5-BX)<=1.6&&Math.abs(ty+.5-BY)<=1.6) return false;
+  if(machines.has(tx+','+ty)) return false;
+  if(nodes.some(n=>nodeActive(n)&&n.x===tx&&n.y===ty)) return false;
+  return true;
+}
+function tryPlace(w){
+  const tx=Math.floor(w.x), ty=Math.floor(w.y);
+  if(!placing||(inv[placing]||0)<=0) return;
+  if(!placeValid(tx,ty)){ popup(tx+.5,ty,'Can\'t place here','#f88'); return; }
+  machines.set(tx+','+ty,{id:placing,x:tx,y:ty}); inv[placing]--;
+  if(inv[placing]<=0) placing=null;
+  craftDirty=true; renderToolbar();
+}
+
+/* ============================ MILESTONES ============================ */
+const MILESTONES = [
+  {id:'m_heat15',t:()=>S.heat>=15,fn:()=>{melt1=true;lastRev=-1;shake=.6;},msg:'The first glacier wall melts! Zone 2 is open — cobalt and more wrecks await.'},
+  {id:'m_heat40',t:()=>S.heat>=40,fn:()=>{melt2=true;lastRev=-1;shake=.8;},msg:'The outer glacier wall melts! Zone 3 is open — titanium deposits revealed.'},
+  {id:'m_lake',t:()=>S.heat>=25&&S.pressure>=20,fn:()=>{},msg:'Liquid water! Lakes begin to form in the basins.'},
+  {id:'m_o250',t:()=>S.oxygen>=50,fn:()=>{},msg:'The air is thin but breathable — your suit drains far slower.'},
+  {id:'m_bio20',t:()=>S.biomass>=20,fn:()=>{},msg:'Seed pods bloom across the planet — collect them for Seeds.'},
+  {id:'m_bio40',t:()=>S.biomass>=40,fn:()=>{},msg:'Grass spreads and the first trees take root.'}
+];
+let shake=0;
+function checkMilestones(){
+  for(const m of MILESTONES) if(!fired.has(m.id)&&m.t()){ fired.add(m.id); m.fn(); toast(m.msg,true); }
+  for(const m of MACHINES) if(!unlocked.has(m.id)&&isUnlocked(m)){ unlocked.add(m.id); if(m.unlock){ toast(`Unlocked: ${m.name}`); craftDirty=true; } }
+  if(!won && Object.values(S).every(v=>v>=100-1e-6)){ won=true; $('win').style.display='flex'; }
+}
+
+/* ============================ UPDATE ============================ */
+function autoConsume(home){ for(const k in SUPPLY){ const s=SUPPLY[k]; if(home&&k==='o2can') continue; const src=home?(storage[k]>0?storage:cargo):cargo; if(src[k]>0&&player[s.meter]<=(s.thr?s.thr():s.max()-s.amt)){ src[k]--; player[s.meter]=Math.min(s.max(),player[s.meter]+s.amt); popup(player.x,player.y-.8,'Used '+RES[k].n,RES[k].c); if(home) craftDirty=true; } } }
+let mining = {node:null,t:0};
+function pickMineTarget(){
+  const holding = mouse.down || keys.has('e') || keys.has(' ');
+  if(!holding) return null;
+  let best=null, bd=1e9;
+  const w=screenToTile(mouse.x,mouse.y);
+  if(mouse.down){
+    for(const n of nodes){ if(!nodeActive(n)) continue;
+      if(Math.hypot(n.x+.5-w.x,n.y+.5-w.y)<.8 && Math.hypot(n.x+.5-player.x,n.y+.5-player.y)<=3.2) return n; }
+  }
+  for(const n of nodes){ if(!nodeActive(n)) continue;
+    const d=Math.hypot(n.x+.5-player.x,n.y+.5-player.y); if(d<2.2&&d<bd){bd=d;best=n;} }
+  return best;
+}
+function update(dt){
+  time+=dt;
+  // --- movement
+  let dx=0,dy=0;
+  if(keys.has('w')||keys.has('arrowup')) dy-=1; if(keys.has('s')||keys.has('arrowdown')) dy+=1;
+  if(keys.has('a')||keys.has('arrowleft')) dx-=1; if(keys.has('d')||keys.has('arrowright')) dx+=1;
+  if(dx||dy){ const l=Math.hypot(dx,dy); dx/=l; dy/=l; player.fx=dx; player.fy=dy; }
+  const inWater=isWater(Math.floor(player.x),Math.floor(player.y));
+  const sp=speedVal()*(inWater?.75:1)*((player.water<=0||player.food<=0)?.6:1)*dt, r=.3;
+  const free=(x,y)=>!(solidAt(Math.floor(x-r),Math.floor(y-r))||solidAt(Math.floor(x+r),Math.floor(y-r))||solidAt(Math.floor(x-r),Math.floor(y+r))||solidAt(Math.floor(x+r),Math.floor(y+r)));
+  if(free(player.x+dx*sp,player.y)) player.x+=dx*sp;
+  if(free(player.x,player.y+dy*sp)) player.y+=dy*sp;
+
+  reveal(player.x,player.y,9);
+  // --- base: unload + refill
+  const atBase = Math.hypot(player.x-BX,player.y-BY)<=BASE_R;
+  if(atBase!==atBaseNow){ atBaseNow=atBase; craftDirty=true; $('craft').classList.toggle('hidden',!atBase); if(atBase) renderCraft(); }
+  if(atBase){
+    unloadCargo(false);
+    player.o2=Math.min(maxO2(),player.o2+80*dt); { const rcb=UPGRADES[4].vals[lvl.recycler]; player.water=Math.max(0,player.water-.17*rcb*dt); player.food=Math.max(0,player.food-.11*rcb*dt); autoConsume(true); }
+  } else {
+    const drain = 2.5*(1-.85*S.oxygen/100)*(S.oxygen>=50?.8:1), rc=UPGRADES[4].vals[lvl.recycler];
+    player.water-=.55*rc*dt; player.food-=.38*rc*dt;
+    player.o2-=drain*dt;
+    autoConsume();
+    if(player.o2<=0||player.water<=0||player.food<=0){
+      for(const k in cargo) cargo[k]=Math.floor(cargo[k]/2); for(const k in inv) inv[k]=Math.floor(inv[k]/2); craftDirty=true;
+      const why=player.o2<=0?'oxygen':player.water<=0?'water':'food';
+      player.x=BX; player.y=BY+2; player.o2=maxO2()*.5; player.water=Math.max(player.water,15); player.food=Math.max(player.food,15); player._why=why;
+      toast('Out of '+player._why+'! You blacked out and woke at base — half your cargo was lost.');
+    }
+  }
+
+  // --- mining
+  const tgt=pickMineTarget();
+  if(tgt!==mining.node){ mining={node:tgt,t:0}; }
+  if(tgt){
+    const cfg=MINE[tgt.type];
+    if(tgt.type!=='wreck' && cargoUsed()>=cargoCap()){
+      if(!mining.warned||time-mining.warned>2){ popup(player.x,player.y-.6,'Cargo full — return to base','#f88'); mining.warned=time; }
+    } else {
+      mining.t+=dt*mineMult();
+      if(mining.t>=cfg.t){
+        mining.t=0;
+        if(tgt.type==='wreck'){
+          const loot=WRECK_LOOT[tgt.ring]; const parts=[];
+          for(const [k,v] of Object.entries(loot)){ cargo[k]+=v; parts.push(`${v} ${RES[k].n}`); }
+          tgt.amt=0; if(tgt.bp){ blueprints.add(tgt.bp); parts.push('Blueprint: '+BPS[tgt.bp]); craftDirty=true; } toast('Wreck salvaged: '+parts.join(', '));
+        } else {
+          tgt.amt--; const res=tgt.type==='pod'?'seeds':tgt.type; cargo[res]++;
+          popup(tgt.x+.5,tgt.y,'+1 '+RES[res].n,RES[res].c);
+        }
+        if(tgt.amt<=0&&cfg.respawn>0) tgt.respawn=cfg.respawn;
+      }
+    }
+  }
+  // --- node respawn
+  for(const n of nodes) if(n.amt<=0&&n.respawn>0){ n.respawn-=dt; if(n.respawn<=0){n.amt=n.max;n.respawn=0;} }
+
+  // --- terraform simulation
+  for(const k in rates) rates[k]=0;
+  for(const m of machines.values()){
+    const d=MBY[m.id]; m.active=!d.needs||S[d.needs.stat]>=d.needs.v;
+    if(d.stat==='storage') m.active=Math.hypot(m.x+.5-BX,m.y+.5-BY)<=9.5; else if(m.active) rates[d.stat]+=d.rate;
+  }
+  for(const k in S) S[k]=clamp(S[k]+rates[k]*dt,0,100);
+  waterLevel = (S.heat>=25&&S.pressure>=20) ? ((Math.min(S.heat,S.pressure)-15)/85)*.42 : 0;
+  checkMilestones();
+
+  // --- camera / fx
+  cam.x+=(player.x-cam.x)*Math.min(1,dt*8); cam.y+=(player.y-cam.y)*Math.min(1,dt*8);
+  for(const p of popups) p.t+=dt; while(popups.length&&popups[0].t>1.4) popups.shift();
+  shake=Math.max(0,shake-dt);
+}
+
+/* ============================ RENDER ============================ */
+let _gp=0,_water=false;
+function tileRGB(x,y){
+  const i=y*W+x,t=solid[i],h=hv[i]; _gp=0;_water=false;
+  if(t===4) return [28,26,34];
+  if(t===1){const v=62+h*20;return[v,v-4,v+6];}
+  if((t===2&&!melt1)||(t===3&&!melt2)){const v=h*18;return[165+v,222+v*.4,244];}
+  let r=118+h*22,g=66+h*16,b=46+h*12;
+  const fr=.22*Math.max(0,1-S.heat/45); r+=(205-r)*fr; g+=(220-g)*fr; b+=(235-b)*fr;
+  const gp=clamp((S.biomass/100*1.2-gn[i])*7,0,1);
+  if(gp>0){ r+=(62+h*26-r)*gp; g+=(128+h*34-g)*gp; b+=(54-b)*gp; _gp=gp; }
+  if(waterLevel>0&&wn[i]<waterLevel&&bdist(x+.5,y+.5)>5){
+    const dp=clamp((waterLevel-wn[i])/.12,0,1), a=.6+.35*dp;
+    r+=(36+h*8-r)*a; g+=(100+h*10-g)*a; b+=(168+h*14-b)*a; _water=true; _gp=0;
+  }
+  return [r,g,b];
+}
+const rgb = c => `rgb(${c[0]|0},${c[1]|0},${c[2]|0})`;
+const nodeGrid = new Map(); for(const n of nodes) nodeGrid.set(n.x+','+n.y,n);
+
+function drawMachine(m,sx,sy){
+  const d=MBY[m.id], cx=sx+TS/2, cy=sy+TS/2, pulse=m.active?.5+.5*Math.sin(time*3+m.x*1.7+m.y):0;
+  ctx.fillStyle='#222a38'; ctx.fillRect(sx+3,sy+3,TS-6,TS-6);
+  if(m.active){ ctx.fillStyle=d.color; ctx.globalAlpha=.15+.2*pulse; ctx.beginPath(); ctx.arc(cx,cy,TS*.62+pulse*3,0,7); ctx.fill(); ctx.globalAlpha=1; }
+  ctx.fillStyle=m.active?d.color:'#59606e';
+  const s=d.tier===2?10:7;
+  if(d.stat==='heat'){ ctx.fillRect(cx-s,cy-s,s*2,s*2); ctx.fillStyle='#fff7'; ctx.fillRect(cx-s/2,cy-s/2,s,s); }
+  else if(d.stat==='pressure'){ ctx.beginPath(); ctx.arc(cx,cy,s+1,0,7); ctx.fill(); ctx.fillStyle='#222a38'; ctx.beginPath(); ctx.arc(cx,cy,s/2,0,7); ctx.fill(); }
+  else if(d.stat==='storage'){ ctx.fillRect(cx-9,cy-7,18,14); ctx.fillStyle='#0006'; ctx.fillRect(cx-9,cy-1,18,2); ctx.fillRect(cx-1,cy-7,2,14); }
+  else if(d.stat==='oxygen'){ ctx.beginPath(); ctx.moveTo(cx,cy-s-2); ctx.lineTo(cx+s+1,cy); ctx.lineTo(cx,cy+s+2); ctx.lineTo(cx-s-1,cy); ctx.fill(); }
+  else { ctx.beginPath(); ctx.arc(cx-s/2,cy+2,s/1.6,0,7); ctx.arc(cx+s/2,cy+2,s/1.6,0,7); ctx.arc(cx,cy-s/2,s/1.4,0,7); ctx.fill(); }
+  if(d.tier===2){ ctx.strokeStyle='#fff9'; ctx.lineWidth=1.5; ctx.strokeRect(sx+3.5,sy+3.5,TS-7,TS-7); }
+}
+function drawNode(n,sx,sy){
+  const cx=sx+TS/2, cy=sy+TS/2;
+  if(n.type==='wreck'){
+    if(n.amt<=0){ ctx.fillStyle='#3a3d46'; ctx.fillRect(cx-9,cy-3,18,8); return; }
+    ctx.save(); ctx.translate(cx,cy); ctx.rotate(n.hv*2-1);
+    ctx.fillStyle='#7d8493'; ctx.fillRect(-12,-8,24,16); ctx.fillStyle='#4a5060'; ctx.fillRect(-12,-8,24,5);
+    ctx.fillStyle='#ffd166'; ctx.fillRect(-3,-1,6,6); ctx.restore(); return;
+  }
+  if(!nodeActive(n)){ if(n.type!=='pod'){ ctx.fillStyle='#4a3a30'; ctx.beginPath(); ctx.arc(cx,cy+3,4,0,7); ctx.fill(); } return; }
+  const k=.55+.45*n.amt/n.max, col=n.type==='pod'?'#7be26b':RES[n.type].c, R=11*k;
+  ctx.fillStyle='rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(cx,cy+R*.7,R,R*.45,0,0,7); ctx.fill();
+  ctx.fillStyle=col;
+  if(n.type==='pod'){ ctx.beginPath(); ctx.arc(cx,cy,R*.8,0,7); ctx.fill(); ctx.fillStyle='#d8ff9a'; ctx.beginPath(); ctx.arc(cx-2,cy-2,R*.3,0,7); ctx.fill(); }
+  else if(n.type==='ice'){ ctx.beginPath(); ctx.moveTo(cx,cy-R); ctx.lineTo(cx+R*.8,cy+R*.6); ctx.lineTo(cx-R*.8,cy+R*.6); ctx.fill(); }
+  else { ctx.beginPath(); ctx.arc(cx-R*.3,cy+R*.1,R*.65,0,7); ctx.arc(cx+R*.4,cy+R*.2,R*.55,0,7); ctx.arc(cx,cy-R*.3,R*.6,0,7); ctx.fill();
+         ctx.fillStyle='#ffffff55'; ctx.beginPath(); ctx.arc(cx-R*.2,cy-R*.4,R*.22,0,7); ctx.fill(); }
+}
+function draw(){
+  const shx=shake>0?(Math.random()-.5)*8*shake:0, shy=shake>0?(Math.random()-.5)*8*shake:0;
+  ctx.fillStyle='#08090d'; ctx.fillRect(0,0,CW,CH);
+  const ox=CW/2-cam.x*TS+shx, oy=CH/2-cam.y*TS+shy;
+  const x0=Math.max(0,Math.floor(cam.x-CW/2/TS)-1), x1=Math.min(W-1,Math.ceil(cam.x+CW/2/TS)+1);
+  const y0=Math.max(0,Math.floor(cam.y-CH/2/TS)-1), y1=Math.min(H-1,Math.ceil(cam.y+CH/2/TS)+1);
+  const trees=[];
+  for(let y=y0;y<=y1;y++) for(let x=x0;x<=x1;x++){
+    const sx=Math.round(ox+x*TS), sy=Math.round(oy+y*TS); if(!seen[y*W+x]){ ctx.fillStyle='#06070b'; ctx.fillRect(sx,sy,TS+1,TS+1); continue; } const c=tileRGB(x,y);
+    ctx.fillStyle=rgb(c); ctx.fillRect(sx,sy,TS+1,TS+1);
+    const t=solid[y*W+x];
+    if(t===1){ ctx.fillStyle='rgba(255,255,255,.08)'; ctx.fillRect(sx+3,sy+3,TS-12,5); }
+    if(_water){ ctx.fillStyle='rgba(255,255,255,.07)'; ctx.fillRect(sx+4+((time*6+x*5)%14|0),sy+10,8,2); }
+    if(S.biomass>40&&_gp>.9&&hv[y*W+x]>.86&&!nodeGrid.has(x+','+y)&&!machines.has(x+','+y)) trees.push([sx,sy,hv[y*W+x]]);
+  }
+  // base
+  { const sx=ox+(BX-1.5)*TS, sy=oy+(BY-1.5)*TS;
+    ctx.fillStyle='#2c3647'; ctx.fillRect(sx,sy,TS*3,TS*3); ctx.strokeStyle='#5a6b86'; ctx.lineWidth=2; ctx.strokeRect(sx+1,sy+1,TS*3-2,TS*3-2);
+    ctx.fillStyle='#8fb0d8'; ctx.beginPath(); ctx.arc(ox+BX*TS,oy+BY*TS,TS*.95,0,7); ctx.fill();
+    ctx.fillStyle='#d9ecff'; ctx.beginPath(); ctx.arc(ox+BX*TS-6,oy+BY*TS-6,TS*.35,0,7); ctx.fill();
+    ctx.strokeStyle='rgba(120,200,255,.25)'; ctx.setLineDash([6,6]); ctx.lineWidth=1.5;
+    ctx.beginPath(); ctx.arc(ox+BX*TS,oy+BY*TS,BASE_R*TS,0,7); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle='#cfe'; ctx.font='bold 11px system-ui'; ctx.textAlign='center'; ctx.fillText('BASE',ox+BX*TS,oy+(BY+2.1)*TS); }
+  // machines + nodes
+  for(const m of machines.values()) if(m.x>=x0&&m.x<=x1&&m.y>=y0&&m.y<=y1) drawMachine(m,Math.round(ox+m.x*TS),Math.round(oy+m.y*TS));
+  for(const n of nodes) if(n.x>=x0&&n.x<=x1&&n.y>=y0&&n.y<=y1&&seen[n.y*W+n.x]) drawNode(n,Math.round(ox+n.x*TS),Math.round(oy+n.y*TS));
+  // ground drops
+  for(const d of drops){
+    const tx=clamp(Math.floor(d.x),0,W-1), ty=clamp(Math.floor(d.y),0,H-1);
+    if(!seen[ty*W+tx]) continue;
+    const sx=ox+d.x*TS, sy=oy+d.y*TS;
+    ctx.fillStyle='rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(sx,sy+6,7,3.5,0,0,7); ctx.fill();
+    ctx.fillStyle=RES[d.res].c; ctx.fillRect(sx-5,sy-5,10,10);
+    ctx.strokeStyle='#fff'; ctx.lineWidth=1.5; ctx.strokeRect(sx-5,sy-5,10,10);
+    if(d.amt>1){ ctx.fillStyle='#fff'; ctx.font='bold 10px system-ui'; ctx.textAlign='center'; ctx.fillText('×'+d.amt,sx,sy-8); }
+  }
+  // trees
+  for(const [sx,sy,h] of trees){ const s=.6+Math.min(1,(S.biomass-40)/60)*.5; ctx.fillStyle='#4b3524'; ctx.fillRect(sx+TS/2-2,sy+TS/2,4,9);
+    ctx.fillStyle=h>.93?'#2f8f43':'#3aa34f'; ctx.beginPath(); ctx.arc(sx+TS/2,sy+TS/2-2,10*s,0,7); ctx.fill(); }
+  // mining beam
+  if(mining.node){ const n=mining.node, cfg=MINE[n.type], px=ox+player.x*TS, py=oy+player.y*TS, nx=ox+(n.x+.5)*TS, ny=oy+(n.y+.5)*TS;
+    ctx.strokeStyle=`rgba(255,235,140,${.5+.4*Math.sin(time*30)})`; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(px,py); ctx.lineTo(nx,ny); ctx.stroke();
+    ctx.strokeStyle='#ffd166'; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(nx,ny-TS*.7,6,-Math.PI/2,-Math.PI/2+Math.PI*2*Math.min(1,mining.t/cfg.t)); ctx.stroke(); }
+  // placement ghost
+  if(placing){ const w=screenToTile(mouse.x,mouse.y), tx=Math.floor(w.x), ty=Math.floor(w.y), ok=placeValid(tx,ty), d=MBY[placing];
+    const sx=ox+tx*TS, sy=oy+ty*TS; ctx.globalAlpha=.7; ctx.fillStyle=ok?d.color:'#ff4a4a'; ctx.fillRect(sx+4,sy+4,TS-8,TS-8); ctx.globalAlpha=1;
+    ctx.strokeStyle=ok?'#fff':'#f55'; ctx.lineWidth=2; ctx.strokeRect(sx+1,sy+1,TS-2,TS-2);
+    ctx.strokeStyle='rgba(255,255,255,.18)'; ctx.setLineDash([4,6]); ctx.beginPath(); ctx.arc(ox+player.x*TS,oy+player.y*TS,7*TS,0,7); ctx.stroke(); ctx.setLineDash([]); }
+  // player
+  { const px=ox+player.x*TS, py=oy+player.y*TS;
+    ctx.fillStyle='rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(px,py+10,10,5,0,0,7); ctx.fill();
+    ctx.fillStyle='#f2f5fa'; ctx.beginPath(); ctx.arc(px,py,11,0,7); ctx.fill();
+    ctx.fillStyle='#2a5d8f'; ctx.beginPath(); ctx.arc(px+player.fx*4,py+player.fy*4-1,6,0,7); ctx.fill();
+    ctx.fillStyle='#ffffff88'; ctx.beginPath(); ctx.arc(px+player.fx*4-2,py+player.fy*4-3,2,0,7); ctx.fill(); }
+  // popups
+  ctx.font='bold 12px system-ui'; ctx.textAlign='center';
+  for(const p of popups){ ctx.globalAlpha=1-p.t/1.4; ctx.fillStyle='#000'; ctx.fillText(p.text,ox+p.x*TS+1,oy+(p.y-p.t*.9)*TS-4+1); ctx.fillStyle=p.color; ctx.fillText(p.text,ox+p.x*TS,oy+(p.y-p.t*.9)*TS-4); }
+  ctx.globalAlpha=1;
+  // atmosphere tint: dusty at first, clears with pressure
+  const dust=.17*(1-S.pressure/100); if(dust>0){ ctx.fillStyle=`rgba(190,80,30,${dust})`; ctx.fillRect(0,0,CW,CH); }
+  // low oxygen vignette
+  const lo=1-player.o2/maxO2(); if(lo>.7){ const a=(lo-.7)/.3*.55, g=ctx.createRadialGradient(CW/2,CH/2,CH*.25,CW/2,CH/2,CH*.8); g.addColorStop(0,'rgba(255,0,0,0)'); g.addColorStop(1,`rgba(255,20,20,${a})`); ctx.fillStyle=g; ctx.fillRect(0,0,CW,CH); }
+}
+
+/* ============================ MINIMAP ============================ */
+const mini=$('mini'), mctx=mini.getContext('2d');
+function buildMini(){
+  const img=mctx.createImageData(W,H);
+  for(let y=0;y<H;y++) for(let x=0;x<W;x++){ const j=(y*W+x)*4, c=seen[y*W+x]?tileRGB(x,y):[0,0,0]; img.data[j]=c[0];img.data[j+1]=c[1];img.data[j+2]=c[2];img.data[j+3]=255; }
+  miniImg=img;
+}
+function drawMini(dt){
+  miniT-=dt; if(miniT<=0||!miniImg){ buildMini(); miniT=1; }
+  mctx.putImageData(miniImg,0,0);
+  mctx.fillStyle='#fff'; mctx.fillRect(BX-1.5,BY-1.5,3,3);
+  for(const m of machines.values()){ mctx.fillStyle=MBY[m.id].color; mctx.fillRect(m.x,m.y,1,1); }
+  mctx.fillStyle='#ffe14a'; mctx.fillRect(player.x-1,player.y-1,2.5,2.5);
+}
+
+/* ============================ MAIN LOOP ============================ */
+let last=performance.now(), hudT=0;
+function frame(now){
+  const dt=Math.min(.05,(now-last)/1000); last=now;
+  update(dt); draw(); drawMini(dt);
+  hudT-=dt; if(hudT<=0){ updateHud(); hudT=.1; const sg=lockSig(); if(sg!==lastSig){ lastSig=sg; craftDirty=true; } if(craftDirty && !$('craft').classList.contains('hidden')) renderCraft(); }
+  requestAnimationFrame(frame);
+}
+renderToolbar(); renderCraft(); updateHud();
+toast('Welcome! Craft only works at base. Water and food drain constantly — keep supplies stocked, and expand storage.');
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

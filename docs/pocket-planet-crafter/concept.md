@@ -1,19 +1,39 @@
 # Future Game Concept — "Pocket Planet Crafter" (Working Title)
 
 ## Elevator Pitch
-A cozy 2D top-down terraforming & crafting game inspired by **The Planet Crafter**, **Forager**, and **merge games**. You directly control a single little Astronaut/Rover exploring a barren 2D alien map—mining nodes, looting crashed wrecks, and hauling discoveries back to a central **Terra-Pad** where you merge raw materials into upgraded gear, drills, heaters, and flora to slowly bring the planet to life.
+A 2D top-down take on **The Planet Crafter**. You control a single astronaut on a barren alien world: mine resources, loot crashed wrecks, craft machines from recipes, and raise the planet's **Heat, Pressure, Oxygen, and Biomass** to turn it from dead rock into a living world.
 
-## Core Loop
-1. **Explore & Gather (Active 2D Top-Down):** Move your single Rover/Astronaut around a small, hand-crafted 2D world (`WASD` or click-to-move) to mine minerals, crack open supply crates, and scavenge landmarks.
-2. **Return & Merge (Base Terra-Pad):** Drop your haul onto your grid-based home pad and merge matching items (`3→1` or `5→2`) to craft higher-tier terraforming machines, Rover upgrades (speed, cargo, mining laser, oxygen/battery), and rare plant life.
-3. **Transform the World:** Placed machines steadily raise **Heat, Pressure, Oxygen, and Biomass**, physically transforming the 2D map—melting ice barriers blocking new zones, filling basins into lakes, and turning barren rock into lush biomes.
+**Merging is NOT a pillar.** (An earlier draft centred on merge-crafting; that was dropped.)
 
-## Key Pillars to Explore Later
-- **One Character, Strong Presence:** Unlike a pure "god-hand" merge board, you physically pilot the explorer across the planet, making exploration and wreck-looting the main hook.
-- **Merge-as-Crafting:** Replaces complex recipe menus and crafting tables with tactile spatial merging back at base (or via a short-range tractor beam).
-- **Planet Crafter Progression:** Environmental milestones unlock new regions organically (melt glaciers to enter caves, raise biomass to bloom seed vaults) rather than arbitrary paywalls.
+## Decisions (Session 2)
+* **Perspective:** top-down, free movement (*Forager* / *Core Keeper* feel).
+* **v1 prototype:** a near-faithful 2D translation of The Planet Crafter's core loop. It is acceptable to be close to a pure copy at first.
+* **Differentiation:** a deliberate twist is deferred. Direction is still open, so v1 should be built to keep options open (e.g. keep the terraform stats and world-state systems cleanly separated and data-driven).
 
-## Open Questions for Future Exploration
-- How do we keep hauling items back to the merge pad cozy and quick rather than tedious? *(Ideas: generous cargo capacity, tractor beam near base, late-game return teleporter or drop-chutes.)*
-- Should terraforming machines be placed anywhere in the open 2D world, or strictly on dedicated base/outpost pads?
-- Top-down free movement (*Forager*/*Core Keeper* feel) vs. snappy tile-to-tile grid movement?
+## Core Loop (v1)
+1. **Explore & Gather:** move around a small hand-crafted 2D map, mine ore nodes, open supply crates, and scavenge wrecks.
+2. **Craft:** spend resources on recipes (e.g. `3 Iron + 2 Silica → Heater`) via a blueprint menu. Craft tools, suit upgrades, and terraforming machines.
+3. **Survive softly:** Oxygen and Power act as limits on how far and long you can roam. Refill at base.
+4. **Terraform:** placed machines raise Heat, Pressure, Oxygen, and Biomass. Crossing milestones changes the map visually and unlocks new zones and recipes.
+
+## Key Pillars
+* **One character, strong presence:** exploration and wreck-looting are the main hook.
+* **Planet Crafter progression:** environmental milestones unlock regions and tech (melt ice to reach caves, raise biomass to unlock seed vaults) instead of arbitrary gates.
+* **Visible transformation:** the map must clearly change as stats rise (barren rock, then water and algae, then forest).
+
+## Twist Candidates (undecided, revisit after v1 is playable)
+* Visible planet simulation (water/flora/weather spread).
+* Ecosystem seeding with self-terraforming creatures and plants.
+* Exploration hazards (storms, fog) cleared by terraforming.
+* Cozy tone (no death, soft limits).
+
+## Open Questions
+* Should machines be placed anywhere in the open world, or only on base/outpost pads?
+* How large should the v1 map be, and how many stages and recipes are needed to prove the loop?
+* How is hauling kept quick (cargo capacity, base storage range, late-game shortcuts)?
+
+## Decisions (Session 3)
+* **Survival is a pillar:** Oxygen, Water and Food. The starting suit holds only a small reserve.
+* **Supplies:** crafted at base and carried in cargo (they take cargo space), then used automatically when a meter runs low. Upgrades such as tanks and recyclers reduce the dependence over time.
+* **Slow progression:** upgrades and tier-2 machines are blueprints found in wrecks, gated further by terraform milestones. Terraform rates are slow.
+* **Base building** is deferred to v3. The leading idea is that base buildings are the crafting stations (Fabricator, Life Support, Greenhouse, Storage, Refinery) that gate recipes.
